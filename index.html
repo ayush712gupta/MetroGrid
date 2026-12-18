@@ -1,0 +1,3296 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>METRO GRID // Living Open-World WebGL Sandbox</title>
+  <style>
+    :root {
+      --bg: #080d14;
+      --panel: rgba(11, 17, 27, 0.84);
+      --border: rgba(94, 234, 212, 0.28);
+      --cyan: #2ee6d6;
+      --hot: #ff6b35;
+      --gold: #fbbf24;
+      --red: #ff3b5c;
+      --green: #34d399;
+      --txt: #edf4fb;
+      --dim: #9bb0c4;
+      --ui: 700 13px/1.2 'Bahnschrift', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--txt);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #renderCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+      touch-action: none;
+    }
+
+    #hudLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #radarCanvas {
+      position: fixed;
+      left: 18px;
+      bottom: 18px;
+      width: 188px;
+      height: 188px;
+      border-radius: 50%;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 24px rgba(46, 230, 214, 0.25), inset 0 0 20px rgba(0, 0, 0, 0.65);
+      background: rgba(8, 13, 20, 0.82);
+    }
+
+    #topRight {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      text-align: right;
+    }
+
+    .hudCard {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    #statsRow {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font: var(--ui);
+      letter-spacing: 0.04em;
+    }
+
+    .cash {
+      color: var(--green);
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .stars {
+      font-size: 19px;
+      letter-spacing: 3px;
+      color: rgba(255, 255, 255, 0.2);
+    }
+
+    .stars .lit {
+      color: var(--red);
+      text-shadow: 0 0 10px rgba(255, 59, 92, 0.85);
+    }
+
+    .stars.evading .lit {
+      animation: blink 0.55s infinite alternate;
+    }
+
+    @keyframes blink {
+      from { opacity: 0.35; }
+      to { opacity: 1; }
+    }
+
+    .barsWrap {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .barBox {
+      width: 112px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .barFill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.12s linear;
+    }
+
+    #hpFill { background: linear-gradient(90deg, #ef4444, #34d399); }
+    #armorFill { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+
+    #clockDist {
+      font: var(--ui);
+      color: var(--dim);
+      font-size: 12px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #clockDist b {
+      color: var(--cyan);
+    }
+
+    #witnessBanner {
+      display: none;
+      background: rgba(185, 28, 28, 0.9);
+      border: 1px solid #fca5a5;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font: var(--ui);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+    }
+
+    #witnessBar {
+      width: 160px;
+      height: 5px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 99px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    #witnessFill {
+      height: 100%;
+      width: 0%;
+      background: var(--gold);
+    }
+
+    #topLeft {
+      position: fixed;
+      top: 16px;
+      left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+    }
+
+    #missionCard {
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    #missionCard .tag {
+      font: var(--ui);
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    #controlsHint {
+      font-size: 11.5px;
+      color: var(--dim);
+      line-height: 1.45;
+    }
+
+    #controlsHint kbd {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #fff;
+      font: 700 10.5px monospace;
+    }
+
+    #bottomRight {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    #vehicleHud {
+      display: none;
+      text-align: right;
+      min-width: 190px;
+    }
+
+    #speedNum {
+      font: 800 30px/1 'Bahnschrift', sans-serif;
+      color: var(--cyan);
+    }
+
+    #radioTag {
+      font-size: 12px;
+      color: var(--gold);
+      margin-top: 3px;
+    }
+
+    #weaponTag {
+      font: var(--ui);
+      font-size: 13px;
+    }
+
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      opacity: 0.72;
+    }
+
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.9);
+    }
+
+    #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+    #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+
+    #promptPill {
+      position: fixed;
+      left: 50%;
+      bottom: 118px;
+      transform: translateX(-50%);
+      background: rgba(8, 13, 20, 0.9);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font: var(--ui);
+      font-size: 13px;
+      display: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #toastBox {
+      position: fixed;
+      left: 50%;
+      top: 66px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toast {
+      background: rgba(11, 17, 27, 0.92);
+      border-left: 3px solid var(--cyan);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    #speechLayer {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .bubble {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(10, 16, 25, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bubble .nameTag {
+      font-weight: 700;
+      color: var(--cyan);
+      margin-right: 4px;
+    }
+
+    /* Interactive NPC / Shop Menu */
+    #interactModal {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(440px, 92vw);
+      background: rgba(10, 16, 26, 0.95);
+      border: 1px solid var(--cyan);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.72);
+      pointer-events: auto;
+      display: none;
+      z-index: 30;
+    }
+
+    #interactHead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    #interactHead h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    #interactMeta {
+      font-size: 12px;
+      color: var(--dim);
+      margin-bottom: 10px;
+    }
+
+    #interactQuote {
+      background: rgba(255, 255, 255, 0.06);
+      border-left: 3px solid var(--gold);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      min-height: 36px;
+    }
+
+    #interactGrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .actBtn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .actBtn:hover {
+      background: rgba(46, 230, 214, 0.18);
+      border-color: var(--cyan);
+    }
+
+    .actBtn span {
+      display: block;
+      font-size: 11px;
+      color: var(--dim);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .actBtn.danger:hover {
+      background: rgba(255, 59, 92, 0.22);
+      border-color: var(--red);
+    }
+
+    #closeModalBtn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: var(--dim);
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    /* Start Overlay */
+    #startScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at 25% 25%, rgba(46, 230, 214, 0.15), rgba(6, 10, 16, 0.92));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      backdrop-filter: blur(6px);
+    }
+
+    #startCard {
+      max-width: 680px;
+      width: 100%;
+      background: rgba(11, 17, 27, 0.92);
+      border: 1px solid var(--cyan);
+      border-radius: 16px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+    }
+
+    #startCard h1 {
+      margin: 0 0 6px;
+      font: 900 34px/1.05 'Bahnschrift', sans-serif;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, #fff, var(--cyan), var(--hot));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #startCard p {
+      color: var(--dim);
+      margin: 6px 0 16px;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .techRow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 16px;
+    }
+
+    .techBadge {
+      background: rgba(46, 230, 214, 0.12);
+      border: 1px solid rgba(46, 230, 214, 0.35);
+      color: var(--cyan);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font: var(--ui);
+      font-size: 11px;
+    }
+
+    .keyGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px 14px;
+      font-size: 12.5px;
+      color: #d6e4f0;
+      margin-bottom: 20px;
+    }
+
+    #playBtn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, var(--cyan), #38bdf8);
+      color: #061018;
+      font: 900 17px/1 'Bahnschrift', sans-serif;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 8px 30px rgba(46, 230, 214, 0.35);
+    }
+
+    #playBtn:hover {
+      filter: brightness(1.08);
+    }
+
+    #libStatus {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--dim);
+    }
+  </style>
+
+  <!-- Game Libraries: Babylon.js, Materials Library (SkyMaterial), Cannon.js Physics, Yuka AI, Howler.js Audio -->
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/cannon@0.6.2/build/cannon.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/yuka@0.7.8/build/yuka.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.min.js"></script>
+</head>
+
+<body>
+  <canvas id="renderCanvas"></canvas>
+
+  <div id="hudLayer">
+    <div id="speechLayer"></div>
+    <canvas id="radarCanvas" width="188" height="188"></canvas>
+
+    <div id="topLeft">
+      <div class="hudCard" id="missionCard">
+        <div class="tag" id="jobTag">FREE ROAM</div>
+        <div id="jobText">Explore Metro Grid. Talk, hire, trade, or cause chaos with any citizen.</div>
+      </div>
+      <div class="hudCard" id="controlsHint">
+        <kbd>WASD</kbd> Move/Drive · <kbd>Shift</kbd> Sprint/Boost · <kbd>E</kbd> Interact/Shop · <kbd>F</kbd> Enter/Carjack<br>
+        <kbd>1</kbd> Fists · <kbd>2</kbd> Pistol · <kbd>Click</kbd> Strike/Shoot · <kbd>V</kbd> Camera · <kbd>K</kbd> Time/Rain
+      </div>
+    </div>
+
+    <div id="topRight">
+      <div class="hudCard">
+        <div id="statsRow">
+          <div class="stars" id="wantedStars">★★★★★</div>
+          <div class="cash" id="cashTxt">$250</div>
+        </div>
+        <div class="barsWrap" style="margin-top:7px;">
+          <span style="font:700 11px monospace;color:#34d399;">HP</span>
+          <div class="barBox"><div class="barFill" id="hpFill"></div></div>
+          <span style="font:700 11px monospace;color:#818cf8;">AR</span>
+          <div class="barBox" style="width:74px;"><div class="barFill" id="armorFill" style="width:40%;"></div></div>
+        </div>
+        <div id="clockDist" style="margin-top:6px;">
+          <span id="timeTxt">10:30</span>
+          <b id="districtTxt">DOWNTOWN PLAZA</b>
+          <span id="crewTxt">Crew: 0/3</span>
+        </div>
+      </div>
+      <div id="witnessBanner">
+        WITNESS CALLING POLICE!
+        <div id="witnessBar"><div id="witnessFill"></div></div>
+      </div>
+    </div>
+
+    <div id="bottomRight">
+      <div class="hudCard" id="vehicleHud">
+        <div id="vehName" style="font:700 12px sans-serif;color:#9bb0c4;">SEDAN</div>
+        <div><span id="speedNum">0</span> <span style="font-size:12px;color:#9bb0c4;">KM/H</span></div>
+        <div id="radioTag">[R] Radio: Off · [Q] Siren · [H] Horn</div>
+      </div>
+      <div class="hudCard" id="weaponTag">FISTS · Ammo: ∞</div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="promptPill"></div>
+    <div id="toastBox"></div>
+
+    <div id="interactModal">
+      <div id="interactHead">
+        <h3 id="npcNameTitle">Citizen</h3>
+        <button id="closeModalBtn">[Esc / E] Close</button>
+      </div>
+      <div id="interactMeta">Role · Disposition · Cash</div>
+      <div id="interactQuote">"Hey there."</div>
+      <div id="interactGrid"></div>
+    </div>
+  </div>
+
+  <div id="startScreen">
+    <div id="startCard">
+      <h1>METRO GRID</h1>
+      <p>
+        Living WebGL Open-World Sandbox. Walk or drive anywhere across 4 connected districts, enter buildings,
+        talk, befriend, recruit crew members, trade with vendors, hijack traffic, and evade witness-driven police response.
+      </p>
+      <div class="techRow">
+        <span class="techBadge">Babylon.js WebGL + SkyMaterial + Glow</span>
+        <span class="techBadge">Cannon.js 3D Physics Props</span>
+        <span class="techBadge">Yuka.js Steering AI</span>
+        <span class="techBadge">Howler.js 3D Spatial Audio & Radio</span>
+      </div>
+      <div class="keyGrid">
+        <div><b>Move / Drive:</b> W A S D</div>
+        <div><b>Sprint / Nitro / Handbrake:</b> Shift / Space</div>
+        <div><b>Enter / Carjack Vehicle:</b> F</div>
+        <div><b>Universal NPC & Shop Menu:</b> E</div>
+        <div><b>Attack / Shoot:</b> Left Click (1=Fist, 2=Pistol)</div>
+        <div><b>Taxi Fare / Siren / Radio:</b> T / Q / R</div>
+        <div><b>Camera (3rd / 1st Person):</b> V</div>
+        <div><b>Cycle Day/Sunset/Night/Rain:</b> K</div>
+      </div>
+      <button id="playBtn">ENTER METRO GRID</button>
+      <div id="libStatus">Checking game engines...</div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // Verify libraries loaded cleanly
+    const libStatusEl = document.getElementById('libStatus');
+    const missingLibs = [];
+    if (typeof BABYLON === 'undefined') missingLibs.push('Babylon.js');
+    if (typeof CANNON === 'undefined') missingLibs.push('Cannon.js');
+    if (typeof YUKA === 'undefined') missingLibs.push('Yuka.js');
+    if (typeof Howl === 'undefined') missingLibs.push('Howler.js');
+    if (missingLibs.length) {
+      libStatusEl.textContent = 'Failed to load: ' + missingLibs.join(', ') + '. Check internet access and reload.';
+      libStatusEl.style.color = '#ff3b5c';
+    } else {
+      libStatusEl.textContent = 'Ready: Babylon.js ' + BABYLON.Engine.Version + ' · Cannon.js · Yuka.js · Howler.js';
+      libStatusEl.style.color = '#34d399';
+    }
+
+    // =========================================================================
+    // 1. CONSTANTS & CONFIGURATION (Single Source of Truth)
+    // =========================================================================
+    const CFG = {
+      GRID_CELLS: 4,          // 4x4 city blocks
+      BLOCK_SIZE: 66,         // Building lot footprint
+      ROAD_WIDTH: 16,         // Two-lane road + sidewalks
+      SIDEWALK_W: 3.4,
+      CITY_HALF: 175,
+      DAY_SECONDS: 240,       // 4-minute full day/night cycle
+      MAX_NPCS: 44,
+      MAX_TRAFFIC: 14,
+      MAX_CREW: 3,
+      WITNESS_TIME: 3.4,
+      EVADE_TIME: 14.0,
+      RADIO_NAMES: ['Off', 'Neon Synthwave FM', 'Metro Bass FM']
+    };
+    CFG.STRIDE = CFG.BLOCK_SIZE + CFG.ROAD_WIDTH; // 82m road center-to-center
+
+    const VEHICLE_DEFS = {
+      sedan:  { name: 'Compact Sedan',  maxSpeed: 28, accel: 20, turn: 2.3, color: [0.22, 0.45, 0.78], len: 4.3, wid: 1.9, h: 1.45, mass: 1200 },
+      muscle: { name: 'V8 Muscle',      maxSpeed: 36, accel: 26, turn: 2.5, color: [0.88, 0.24, 0.14], len: 4.6, wid: 2.0, h: 1.38, mass: 1450, stripe: true },
+      super:  { name: 'Neon Apex',      maxSpeed: 43, accel: 31, turn: 2.8, color: [0.10, 0.82, 0.85], len: 4.5, wid: 2.05, h: 1.22, mass: 1150, neon: true },
+      truck:  { name: 'Heavy Pickup',   maxSpeed: 25, accel: 17, turn: 1.9, color: [0.25, 0.52, 0.30], len: 4.9, wid: 2.15, h: 1.75, mass: 2100 },
+      taxi:   { name: 'Metro Cab',      maxSpeed: 29, accel: 21, turn: 2.4, color: [0.95, 0.76, 0.08], len: 4.3, wid: 1.9, h: 1.48, mass: 1250, taxi: true },
+      police: { name: 'Police Cruiser', maxSpeed: 37, accel: 27, turn: 2.6, color: [0.10, 0.14, 0.22], len: 4.5, wid: 1.98, h: 1.48, mass: 1500, police: true }
+    };
+
+    const NPC_FIRST = ['Maya', 'Marcus', 'Elena', 'Devon', 'Priya', 'Sofia', 'Carlos', 'Hannah', 'Liam', 'Aisha', 'Noah', 'Zoe', 'Tariq', 'Chloe', 'Victor', 'Nadia'];
+    const NPC_LAST = ['Lin', 'Vance', 'Cruz', 'Park', 'Nair', 'Reyes', 'Mendez', 'Brooks', 'Cole', 'Patel', 'Kowalski', 'Chen', 'Morales', 'Sato'];
+    const SKIN_TONES = [[0.92, 0.75, 0.62], [0.80, 0.58, 0.43], [0.56, 0.36, 0.24], [0.35, 0.22, 0.15], [0.95, 0.82, 0.72]];
+    const HAIR_COLORS = [[0.10, 0.09, 0.09], [0.32, 0.20, 0.11], [0.76, 0.60, 0.30], [0.65, 0.18, 0.16], [0.15, 0.45, 0.55]];
+    const OUTFIT_COLORS = [[0.85, 0.25, 0.32], [0.18, 0.58, 0.82], [0.22, 0.72, 0.50], [0.88, 0.62, 0.16], [0.55, 0.34, 0.78], [0.88, 0.88, 0.90], [0.20, 0.22, 0.26]];
+
+    // =========================================================================
+    // 2. HOWLER.JS AUDIO ENGINE + IN-MEMORY WAV SYNTHESIZER
+    // =========================================================================
+    const AudioSys = {
+      ready: false,
+      sounds: {},
+      loops: {},
+      radioTracks: [],
+      radioIdx: 0,
+      radioPlayingId: null,
+
+      _encodeWav(samples, sampleRate) {
+        const buf = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(buf);
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + samples.length * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, samples.length * 2, true);
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(44 + i * 2, s * 32767, true);
+        }
+        return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      },
+
+      _makeSound(durSec, genFn, opts = {}) {
+        const sr = 22050;
+        const len = Math.floor(sr * durSec);
+        const arr = new Float32Array(len);
+        for (let i = 0; i < len; i++) arr[i] = genFn(i / sr, i / len);
+        return new Howl({ src: [this._encodeWav(arr, sr)], format: ['wav'], ...opts });
+      },
+
+      init() {
+        if (this.ready || typeof Howl === 'undefined') return;
+        this.ready = true;
+        if (Howler.ctx && Howler.ctx.state === 'suspended') Howler.ctx.resume();
+        Howler.volume(0.7);
+
+        this.sounds.punch = this._makeSound(0.16, (t, p) => (Math.sin(t * 260 * (1 - p * 0.6)) * 0.5 + (Math.random() - 0.5) * 0.5) * Math.pow(1 - p, 2), { volume: 0.55 });
+        this.sounds.shot = this._makeSound(0.24, (t, p) => ((Math.random() * 2 - 1) * Math.pow(1 - p, 2.2) + Math.sin(t * 420 * (1 - p * 0.7)) * 0.4 * Math.pow(1 - p, 3)), { volume: 0.6 });
+        this.sounds.boom = this._makeSound(0.95, (t, p) => ((Math.random() * 2 - 1) * Math.pow(1 - p, 1.4) * 0.7 + Math.sin(t * 110 * (1 - p * 0.8)) * Math.pow(1 - p, 1.2) * 0.6), { volume: 0.85 });
+        this.sounds.crash = this._makeSound(0.32, (t, p) => ((Math.random() * 2 - 1) * 0.6 + Math.sin(t * 170) * 0.4) * Math.pow(1 - p, 1.8), { volume: 0.5 });
+        this.sounds.cash = this._makeSound(0.28, (t, p) => Math.sin(t * (p < 0.45 ? 1174 : 1568) * Math.PI * 2) * (1 - p) * 0.35, { volume: 0.45 });
+        this.sounds.ui = this._makeSound(0.08, (t, p) => Math.sin(t * 880 * Math.PI * 2) * (1 - p) * 0.22, { volume: 0.35 });
+        this.sounds.horn = this._makeSound(0.35, (t, p) => (Math.sin(t * 340 * Math.PI * 2) + Math.sin(t * 425 * Math.PI * 2)) * 0.22 * (1 - p * 0.3), { volume: 0.5 });
+        this.sounds.phone = this._makeSound(0.30, (t, p) => Math.sin(t * (Math.sin(t * 40) > 0 ? 1400 : 1050) * Math.PI * 2) * 0.2 * (1 - p * 0.2), { volume: 0.38 });
+
+        this.loops.engine = this._makeSound(0.4, (t) => (Math.sin(t * 55 * Math.PI * 2) * 0.45 + Math.sin(t * 110 * Math.PI * 2) * 0.25 + (Math.random() - 0.5) * 0.08) * 0.45, { loop: true, volume: 0.0 });
+        this.loops.skid = this._makeSound(0.35, (t) => ((Math.random() * 2 - 1) * 0.3 + Math.sin(t * 1350 * Math.PI * 2) * 0.2) * 0.5, { loop: true, volume: 0.0 });
+        this.loops.siren = this._makeSound(1.2, (t, p) => Math.sin(t * (660 + 260 * Math.sin(p * Math.PI * 2)) * Math.PI * 2) * 0.28, { loop: true, volume: 0.0 });
+        this.loops.city = this._makeSound(2.0, (t) => (Math.sin(t * 62 * Math.PI * 2) * 0.08 + (Math.random() - 0.5) * 0.06), { loop: true, volume: 0.18 });
+
+        this.loops.engine.play();
+        this.loops.skid.play();
+        this.loops.siren.play();
+        this.loops.city.play();
+
+        // Synthesized Car Radio Stations (4-second seamless synth grooves)
+        const notes1 = [130.8, 130.8, 155.6, 174.6, 196.0, 174.6, 155.6, 146.8];
+        const track1 = this._makeSound(4.0, (t) => {
+          const step = Math.floor(t * 4) % notes1.length;
+          const f = notes1[step];
+          const beat = (t * 2) % 1;
+          const kick = beat < 0.15 ? Math.sin(beat * 90) * (1 - beat / 0.15) * 0.45 : 0;
+          const bass = Math.sin(t * f * Math.PI * 2) * 0.22 + (Math.sin(t * f * 2 * Math.PI * 2) > 0 ? 0.07 : -0.07);
+          const arp = Math.sin(t * f * 4 * Math.PI * 2) * 0.09 * Math.max(0, 1 - ((t * 4) % 1));
+          return kick + bass + arp;
+        }, { loop: true, volume: 0.35 });
+
+        const notes2 = [98.0, 116.5, 130.8, 98.0, 146.8, 130.8, 116.5, 87.3];
+        const track2 = this._makeSound(4.0, (t) => {
+          const step = Math.floor(t * 2) % notes2.length;
+          const f = notes2[step];
+          const beat = (t * 2.5) % 1;
+          const sub = Math.sin(t * f * Math.PI * 2) * 0.32;
+          const snare = (beat > 0.48 && beat < 0.56) ? (Math.random() - 0.5) * 0.35 : 0;
+          return sub + snare + Math.sin(t * f * 3 * Math.PI * 2) * 0.11;
+        }, { loop: true, volume: 0.35 });
+
+        this.radioTracks = [null, track1, track2];
+      },
+
+      play(name, pos = null) {
+        if (!this.ready || !this.sounds[name]) return;
+        const id = this.sounds[name].play();
+        if (pos) this.sounds[name].pos(pos.x, pos.y, pos.z, id);
+      },
+
+      setListener(pos, fwd) {
+        if (!this.ready) return;
+        Howler.pos(pos.x, pos.y, pos.z);
+        Howler.orientation(fwd.x, fwd.y, fwd.z, 0, 1, 0);
+      },
+
+      cycleRadio() {
+        if (!this.ready) return;
+        if (this.radioIdx > 0 && this.radioTracks[this.radioIdx]) this.radioTracks[this.radioIdx].stop();
+        this.radioIdx = (this.radioIdx + 1) % this.radioTracks.length;
+        if (this.radioIdx > 0 && this.radioTracks[this.radioIdx]) this.radioTracks[this.radioIdx].play();
+        return CFG.RADIO_NAMES[this.radioIdx];
+      },
+
+      stopRadio() {
+        if (this.radioIdx > 0 && this.radioTracks[this.radioIdx]) this.radioTracks[this.radioIdx].pause();
+      },
+
+      resumeRadioIfDriving() {
+        if (this.radioIdx > 0 && this.radioTracks[this.radioIdx] && !this.radioTracks[this.radioIdx].playing()) {
+          this.radioTracks[this.radioIdx].play();
+        }
+      }
+    };
+
+    // =========================================================================
+    // 3. HELPERS & PROCEDURAL TEXTURES
+    // =========================================================================
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const dist2D = (x1, z1, x2, z2) => Math.hypot(x2 - x1, z2 - z1);
+    const wrapAngle = (a) => {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    };
+
+    function makeBuildingTexture(scene, baseHex, winHex, cols, rows) {
+      const dt = new BABYLON.DynamicTexture('bldTex_' + baseHex, { width: 256, height: 512 }, scene, false);
+      const c = dt.getContext();
+      c.fillStyle = baseHex;
+      c.fillRect(0, 0, 256, 512);
+      const padX = 256 / cols, padY = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const lit = ((r * 7 + col * 13) % 5) !== 0;
+          c.fillStyle = lit ? winHex : '#101822';
+          c.fillRect(col * padX + 5, r * padY + 5, padX - 10, padY - 12);
+        }
+      }
+      dt.update();
+      return dt;
+    }
+
+    function makeRoadTexture(scene) {
+      const dt = new BABYLON.DynamicTexture('roadTex', { width: 512, height: 512 }, scene, false);
+      const c = dt.getContext();
+      c.fillStyle = '#1f252e';
+      c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 1400; i++) {
+        c.fillStyle = (i % 2 === 0) ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.07)';
+        c.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      c.fillStyle = '#e6b800';
+      for (let y = 16; y < 512; y += 64) {
+        c.fillRect(249, y, 5, 34);
+        c.fillRect(258, y, 5, 34);
+      }
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      c.fillRect(14, 0, 4, 512);
+      c.fillRect(494, 0, 4, 512);
+      dt.update();
+      dt.uScale = 1;
+      dt.vScale = 22;
+      return dt;
+    }
+
+    function makeNeonSignMat(scene, text, bgHex, fgHex) {
+      const dt = new BABYLON.DynamicTexture('sign_' + text, { width: 512, height: 128 }, scene, false);
+      const c = dt.getContext();
+      c.fillStyle = bgHex;
+      c.fillRect(0, 0, 512, 128);
+      c.strokeStyle = fgHex;
+      c.lineWidth = 6;
+      c.strokeRect(6, 6, 500, 116);
+      c.font = 'bold 54px Bahnschrift, Arial, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = fgHex;
+      c.fillText(text, 256, 66);
+      dt.update();
+      const mat = new BABYLON.StandardMaterial('signMat_' + text, scene);
+      mat.diffuseTexture = dt;
+      mat.emissiveTexture = dt;
+      mat.emissiveColor = BABYLON.Color3.FromHexString(fgHex).scale(0.85);
+      return mat;
+    }
+
+    // =========================================================================
+    // 4. CITY BUILDER, SKY/WEATHER & CANNON PHYSICS PROPS
+    // =========================================================================
+    const CitySys = {
+      colliders: [],
+      ramps: [],
+      props: [],
+      barrels: [],
+      zones: [],
+      windowMats: [],
+      lampBulbs: [],
+      roadCoords: [-164, -82, 0, 82, 164],
+      blockCenters: [-123, -41, 41, 123],
+      sunLight: null,
+      hemiLight: null,
+      skyMat: null,
+      skybox: null,
+      glow: null,
+      shadowGen: null,
+      rainSys: null,
+      isRaining: false,
+      timeOfDay: 10.5, // hours 0..24
+
+      addAABB(minX, maxX, minZ, maxZ, maxY = 50, tag = 'wall') {
+        this.colliders.push({ minX, maxX, minZ, maxZ, maxY, tag });
+      },
+
+      resolveCircle(x, z, r) {
+        let nx = clamp(x, -CFG.CITY_HALF + r, CFG.CITY_HALF - r);
+        let nz = clamp(z, -CFG.CITY_HALF + r, CFG.CITY_HALF - r);
+        let hit = false;
+        for (let i = 0; i < this.colliders.length; i++) {
+          const b = this.colliders[i];
+          const cx = clamp(nx, b.minX, b.maxX);
+          const cz = clamp(nz, b.minZ, b.maxZ);
+          const dx = nx - cx, dz = nz - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < r * r) {
+            hit = true;
+            const d = Math.sqrt(d2);
+            if (d > 0.0001) {
+              const push = r - d;
+              nx += (dx / d) * push;
+              nz += (dz / d) * push;
+            } else {
+              // Inside box fallback: push out nearest edge
+              const dl = Math.abs(nx - b.minX), dr = Math.abs(b.maxX - nx);
+              const db = Math.abs(nz - b.minZ), dt = Math.abs(b.maxZ - nz);
+              const m = Math.min(dl, dr, db, dt);
+              if (m === dl) nx = b.minX - r;
+              else if (m === dr) nx = b.maxX + r;
+              else if (m === db) nz = b.minZ - r;
+              else nz = b.maxZ + r;
+            }
+          }
+        }
+        return { x: nx, z: nz, hit };
+      },
+
+      raycastBuildings(ox, oy, oz, dx, dy, dz, maxDist) {
+        let best = maxDist;
+        for (let i = 0; i < this.colliders.length; i++) {
+          const b = this.colliders[i];
+          let tmin = 0, tmax = best;
+          const check = (o, d, mn, mx) => {
+            if (Math.abs(d) < 1e-6) return o >= mn && o <= mx;
+            let t1 = (mn - o) / d, t2 = (mx - o) / d;
+            if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+            tmin = Math.max(tmin, t1);
+            tmax = Math.min(tmax, t2);
+            return tmin <= tmax;
+          };
+          if (check(ox, dx, b.minX, b.maxX) && check(oy, dy, 0, b.maxY) && check(oz, dz, b.minZ, b.maxZ)) {
+            if (tmin < best && tmin > 0.01) best = tmin;
+          }
+        }
+        return best;
+      },
+
+      getRampHeight(x, z) {
+        let h = 0;
+        for (const r of this.ramps) {
+          if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+            const t = clamp((z - r.minZ) / (r.maxZ - r.minZ), 0, 1);
+            h = Math.max(h, t * r.height);
+          }
+        }
+        return h;
+      },
+
+      getDistrictName(x, z) {
+        if (x < 0 && z >= 0) return 'DOWNTOWN PLAZA';
+        if (x >= 0 && z >= 0) return 'NEON STRIP';
+        if (x >= 0 && z < 0) return 'AUTO & DOCKS';
+        return 'WESTSIDE SAFEHOUSE';
+      },
+
+      build(scene) {
+        scene.enablePhysics(new BABYLON.Vector3(0, -20, 0), new BABYLON.CannonJSPlugin(true, 10, window.CANNON));
+
+        // Atmospheric Sky
+        this.skyMat = new BABYLON.SkyMaterial('skyMat', scene);
+        this.skyMat.backFaceCulling = false;
+        this.skyMat.turbidity = 4;
+        this.skyMat.luminance = 1.05;
+        this.skyMat.useSunPosition = true;
+        this.skybox = BABYLON.MeshBuilder.CreateBox('skyBox', { size: 1200 }, scene);
+        this.skybox.material = this.skyMat;
+        this.skybox.infiniteDistance = true;
+
+        // Lighting & Glow
+        this.hemiLight = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), scene);
+        this.hemiLight.intensity = 0.58;
+        this.hemiLight.groundColor = new BABYLON.Color3(0.16, 0.19, 0.24);
+
+        this.sunLight = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.4, -0.85, -0.35), scene);
+        this.sunLight.position = new BABYLON.Vector3(90, 180, 75);
+        this.sunLight.intensity = 1.05;
+
+        this.shadowGen = new BABYLON.ShadowGenerator(1024, this.sunLight);
+        this.shadowGen.usePercentageCloserFiltering = true;
+
+        this.glow = new BABYLON.GlowLayer('glow', scene, { mainTextureFixedSize: 512, blurKernelSize: 28 });
+        this.glow.intensity = 0.65;
+        this.glow.addExcludedMesh(this.skybox);
+
+        scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+        scene.fogDensity = 0.0022;
+        scene.fogColor = new BABYLON.Color3(0.55, 0.68, 0.82);
+
+        // Ground Asphalt Base
+        const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 420, height: 420 }, scene);
+        const roadTex = makeRoadTexture(scene);
+        const roadMat = new BABYLON.StandardMaterial('roadMat', scene);
+        roadMat.diffuseColor = new BABYLON.Color3(0.15, 0.17, 0.21);
+        roadMat.specularColor = new BABYLON.Color3(0.08, 0.08, 0.1);
+        ground.material = roadMat;
+        ground.receiveShadows = true;
+        const groundCol = BABYLON.MeshBuilder.CreateBox('groundCol', { width: 420, height: 2, depth: 420 }, scene);
+        groundCol.position.y = -1;
+        groundCol.isVisible = false;
+        groundCol.physicsImpostor = new BABYLON.PhysicsImpostor(groundCol, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.2, friction: 0.6 }, scene);
+
+        // Road Strips (Visual lanes)
+        const roadStripMat = new BABYLON.StandardMaterial('stripMat', scene);
+        roadStripMat.diffuseTexture = roadTex;
+        roadStripMat.specularColor = new BABYLON.Color3(0.06, 0.06, 0.08);
+        const roadStripMatH = new BABYLON.StandardMaterial('stripMatH', scene);
+        const roadTexH = roadTex.clone();
+        roadStripMatH.diffuseTexture = roadTexH;
+        roadStripMatH.specularColor = new BABYLON.Color3(0.06, 0.06, 0.08);
+
+        for (const r of this.roadCoords) {
+          const ns = BABYLON.MeshBuilder.CreateGround('rdNS_' + r, { width: CFG.ROAD_WIDTH, height: 360 }, scene);
+          ns.position.set(r, 0.02, 0);
+          ns.material = roadStripMat;
+          ns.receiveShadows = true;
+
+          const ew = BABYLON.MeshBuilder.CreateGround('rdEW_' + r, { width: 360, height: CFG.ROAD_WIDTH }, scene);
+          ew.position.set(0, 0.025, r);
+          ew.rotation.y = Math.PI / 2;
+          ew.material = roadStripMatH;
+          ew.receiveShadows = true;
+        }
+
+        // Materials grouped for merging static geometry
+        const walkMat = new BABYLON.StandardMaterial('walkMat', scene);
+        walkMat.diffuseColor = new BABYLON.Color3(0.42, 0.45, 0.50);
+        walkMat.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
+
+        const parkMat = new BABYLON.StandardMaterial('parkMat', scene);
+        parkMat.diffuseColor = new BABYLON.Color3(0.18, 0.46, 0.24);
+
+        const bldSpecs = [
+          { base: '#334155', win: '#fde68a', cols: 5, rows: 9 },
+          { base: '#273449', win: '#67e8f9', cols: 6, rows: 12 },
+          { base: '#4b3b36', win: '#fed7aa', cols: 4, rows: 7 },
+          { base: '#2e294e', win: '#f472b6', cols: 5, rows: 10 },
+          { base: '#374151', win: '#a7f3d0', cols: 6, rows: 8 }
+        ];
+        const bldMats = bldSpecs.map((sp, idx) => {
+          const m = new BABYLON.StandardMaterial('bldMat_' + idx, scene);
+          const tex = makeBuildingTexture(scene, sp.base, sp.win, sp.cols, sp.rows);
+          m.diffuseTexture = tex;
+          m.emissiveTexture = tex;
+          m.emissiveColor = new BABYLON.Color3(0.15, 0.15, 0.18);
+          this.windowMats.push(m);
+          return m;
+        });
+
+        const walkBatches = [];
+        const bldBatches = bldMats.map(() => []);
+        const poleMat = new BABYLON.StandardMaterial('poleMat', scene);
+        poleMat.diffuseColor = new BABYLON.Color3(0.22, 0.25, 0.30);
+        const bulbMat = new BABYLON.StandardMaterial('bulbMat', scene);
+        bulbMat.diffuseColor = new BABYLON.Color3(1, 0.92, 0.72);
+        bulbMat.emissiveColor = new BABYLON.Color3(0.2, 0.18, 0.12);
+        this.lampBulbMat = bulbMat;
+        const poleBatches = [];
+        const bulbBatches = [];
+
+        const treeTrunkMat = new BABYLON.StandardMaterial('trunkMat', scene);
+        treeTrunkMat.diffuseColor = new BABYLON.Color3(0.36, 0.24, 0.15);
+        const treeLeafMat = new BABYLON.StandardMaterial('leafMat', scene);
+        treeLeafMat.diffuseColor = new BABYLON.Color3(0.14, 0.48, 0.22);
+        const trunkBatches = [];
+        const leafBatches = [];
+
+        // Build 4x4 City Blocks
+        for (let bx = 0; bx < 4; bx++) {
+          for (let bz = 0; bz < 4; bz++) {
+            const cx = this.blockCenters[bx];
+            const cz = this.blockCenters[bz];
+
+            // Sidewalk slab
+            const sw = BABYLON.MeshBuilder.CreateBox('sw_' + bx + '_' + bz, { width: CFG.BLOCK_SIZE, height: 0.2, depth: CFG.BLOCK_SIZE }, scene);
+            sw.position.set(cx, 0.1, cz);
+            walkBatches.push(sw);
+
+            // Corner streetlamps
+            for (const sx of [-1, 1]) {
+              for (const sz of [-1, 1]) {
+                if ((bx + bz + sx + sz) % 2 !== 0) continue;
+                const lx = cx + sx * (CFG.BLOCK_SIZE * 0.47);
+                const lz = cz + sz * (CFG.BLOCK_SIZE * 0.47);
+                const pole = BABYLON.MeshBuilder.CreateCylinder('pole', { height: 5.4, diameter: 0.22, tessellation: 8 }, scene);
+                pole.position.set(lx, 2.7, lz);
+                poleBatches.push(pole);
+                const bulb = BABYLON.MeshBuilder.CreateBox('bulb', { width: 0.65, height: 0.25, depth: 0.45 }, scene);
+                bulb.position.set(lx - sx * 0.4, 5.35, lz - sz * 0.4);
+                bulbBatches.push(bulb);
+                this.addAABB(lx - 0.25, lx + 0.25, lz - 0.25, lz + 0.25, 6, 'pole');
+              }
+            }
+
+            // SPECIAL BLOCK (1,2): Downtown Central Plaza (Open walkable park!)
+            if (bx === 1 && bz === 2) {
+              const lawn = BABYLON.MeshBuilder.CreateBox('plazaLawn', { width: 54, height: 0.26, depth: 54 }, scene);
+              lawn.position.set(cx, 0.14, cz);
+              lawn.material = parkMat;
+              lawn.receiveShadows = true;
+
+              const fBase = BABYLON.MeshBuilder.CreateCylinder('fountain', { height: 1.0, diameter: 10, tessellation: 16 }, scene);
+              fBase.position.set(cx, 0.6, cz);
+              fBase.material = walkMat;
+              this.addAABB(cx - 5, cx + 5, cz - 5, cz + 5, 2, 'fountain');
+
+              const fWater = BABYLON.MeshBuilder.CreateCylinder('fWater', { height: 0.8, diameter: 8.6, tessellation: 16 }, scene);
+              fWater.position.set(cx, 0.72, cz);
+              const wMat = new BABYLON.StandardMaterial('wMat', scene);
+              wMat.diffuseColor = new BABYLON.Color3(0.1, 0.65, 0.85);
+              wMat.emissiveColor = new BABYLON.Color3(0.05, 0.35, 0.55);
+              fWater.material = wMat;
+
+              for (let a = 0; a < 8; a++) {
+                const ang = (a / 8) * Math.PI * 2;
+                const tx = cx + Math.cos(ang) * 21;
+                const tz = cz + Math.sin(ang) * 21;
+                const tr = BABYLON.MeshBuilder.CreateCylinder('tr', { height: 3.2, diameter: 0.7, tessellation: 7 }, scene);
+                tr.position.set(tx, 1.7, tz);
+                trunkBatches.push(tr);
+                const lf = BABYLON.MeshBuilder.CreateSphere('lf', { diameter: 4.5, segments: 6 }, scene);
+                lf.position.set(tx, 4.2, tz);
+                leafBatches.push(lf);
+                this.addAABB(tx - 0.6, tx + 0.6, tz - 0.6, tz + 0.6, 5, 'tree');
+              }
+              continue;
+            }
+
+            // SPECIAL BLOCK (1,1): Enterable Player Safehouse & Diner Block
+            if (bx === 1 && bz === 1) {
+              this._buildEnterableSafehouse(scene, cx, cz, walkMat, bldMats[2]);
+              continue;
+            }
+
+            // SPECIAL BLOCK (2,2): Neon Strip (24/7 Mart + Disguise Boutique + Midnight Club)
+            if (bx === 2 && bz === 2) {
+              this._buildNeonStripBlock(scene, cx, cz, bldBatches, bldMats);
+              continue;
+            }
+
+            // SPECIAL BLOCK (2,1): Auto Garage & Stunt Yard
+            if (bx === 2 && bz === 1) {
+              this._buildGarageAndDocks(scene, cx, cz, walkMat, bldBatches, bldMats);
+              continue;
+            }
+
+            // Standard City Block: 4 Varied Buildings per Block with Inner Alley Crosswalk!
+            const subOffsets = [[-14, -14], [14, -14], [-14, 14], [14, 14]];
+            for (let s = 0; s < 4; s++) {
+              const ox = cx + subOffsets[s][0];
+              const oz = cz + subOffsets[s][1];
+              const w = 22 - ((bx + s) % 3) * 2;
+              const d = 22 - ((bz + s) % 3) * 2;
+              const isDowntown = (bx < 2 && bz >= 2);
+              const h = isDowntown ? (28 + ((bx * 7 + bz * 11 + s * 13) % 34)) : (12 + ((bx * 5 + bz * 9 + s * 7) % 18));
+              const matIdx = (bx + bz + s) % bldMats.length;
+              const b = BABYLON.MeshBuilder.CreateBox('b_' + bx + '_' + bz + '_' + s, { width: w, height: h, depth: d }, scene);
+              b.position.set(ox, h / 2 + 0.2, oz);
+              bldBatches[matIdx].push(b);
+              this.addAABB(ox - w / 2, ox + w / 2, oz - d / 2, oz + d / 2, h + 0.2, 'building');
+            }
+          }
+        }
+
+        // Perimeter Guard Barriers
+        const wallMat = new BABYLON.StandardMaterial('wallMat', scene);
+        wallMat.diffuseColor = new BABYLON.Color3(0.2, 0.24, 0.3);
+        for (const side of [
+          [0, -179, 360, 2], [0, 179, 360, 2],
+          [-179, 0, 2, 360], [179, 0, 2, 360]
+        ]) {
+          const w = BABYLON.MeshBuilder.CreateBox('edgeWall', { width: side[2], height: 2.2, depth: side[3] }, scene);
+          w.position.set(side[0], 1.1, side[1]);
+          w.material = wallMat;
+        }
+
+        // Merge static batches for high FPS
+        const mergeGroup = (arr, mat, shadows) => {
+          if (!arr.length) return;
+          const m = BABYLON.Mesh.MergeMeshes(arr, true, true);
+          m.material = mat;
+          m.receiveShadows = true;
+          if (shadows) this.shadowGen.addShadowCaster(m);
+        };
+        mergeGroup(walkBatches, walkMat, false);
+        bldBatches.forEach((arr, idx) => mergeGroup(arr, bldMats[idx], true));
+        mergeGroup(poleBatches, poleMat, true);
+        mergeGroup(bulbBatches, bulbMat, false);
+        mergeGroup(trunkBatches, treeTrunkMat, true);
+        mergeGroup(leafBatches, treeLeafMat, true);
+
+        // Scatter Interactive Cannon Physics Props & Explosive Barrels
+        this._spawnPhysicsProps(scene);
+        this._setupRain(scene);
+        this.updateAtmosphere(0);
+      },
+
+      _buildEnterableSafehouse(scene, cx, cz, floorMat, wallMat) {
+        // Open-doorway Safehouse (walk inside at x ~ cx+10, z ~ cz)
+        const roomW = 24, roomD = 20, h = 5.2;
+        const rx = cx + 8, rz = cz;
+
+        const roof = BABYLON.MeshBuilder.CreateBox('shRoof', { width: roomW, height: 0.6, depth: roomD }, scene);
+        roof.position.set(rx, h, rz);
+        roof.material = wallMat;
+
+        const walls = [
+          [rx - roomW / 2, rz, 0.8, roomD],                   // Back wall (West)
+          [rx, rz - roomD / 2, roomW, 0.8],                   // South wall
+          [rx, rz + roomD / 2, roomW, 0.8],                   // North wall
+          [rx + roomW / 2, rz - 6.5, 0.8, 7],                 // East wall South half (leaves 6m open doorway!)
+          [rx + roomW / 2, rz + 6.5, 0.8, 7]                  // East wall North half
+        ];
+        walls.forEach((w, i) => {
+          const m = BABYLON.MeshBuilder.CreateBox('shW_' + i, { width: w[2], height: h, depth: w[3] }, scene);
+          m.position.set(w[0], h / 2, w[1]);
+          m.material = wallMat;
+          this.shadowGen.addShadowCaster(m);
+          this.addAABB(w[0] - w[2] / 2, w[0] + w[2] / 2, w[1] - w[3] / 2, w[1] + w[3] / 2, h, 'safehouse');
+        });
+
+        // Interior Bed & Stash Table
+        const bedMat = new BABYLON.StandardMaterial('bedMat', scene);
+        bedMat.diffuseColor = new BABYLON.Color3(0.25, 0.55, 0.82);
+        const bed = BABYLON.MeshBuilder.CreateBox('shBed', { width: 3.4, height: 0.8, depth: 2.2 }, scene);
+        bed.position.set(rx - 7, 0.6, rz - 6);
+        bed.material = bedMat;
+
+        const padMat = new BABYLON.StandardMaterial('padMat', scene);
+        padMat.diffuseColor = new BABYLON.Color3(0.1, 0.9, 0.8);
+        padMat.emissiveColor = new BABYLON.Color3(0.15, 0.85, 0.78);
+        const pad = BABYLON.MeshBuilder.CreateCylinder('shPad', { height: 0.12, diameter: 2.8, tessellation: 18 }, scene);
+        pad.position.set(rx - 2, 0.25, rz);
+        pad.material = padMat;
+
+        const sign = BABYLON.MeshBuilder.CreateBox('shSign', { width: 0.3, height: 1.8, depth: 7 }, scene);
+        sign.position.set(rx + roomW / 2 + 0.3, 4.4, rz);
+        sign.material = makeNeonSignMat(scene, 'SAFEHOUSE', '#0f172a', '#2ee6d6');
+
+        // Companion Apartment Tower on West side of block
+        const apt = BABYLON.MeshBuilder.CreateBox('shApt', { width: 20, height: 22, depth: 46 }, scene);
+        apt.position.set(cx - 18, 11.2, cz);
+        apt.material = wallMat;
+        this.shadowGen.addShadowCaster(apt);
+        this.addAABB(cx - 28, cx - 8, cz - 23, cz + 23, 22, 'building');
+
+        this.zones.push({
+          id: 'safehouse', name: 'Safehouse Pad', x: rx - 2, z: rz, radius: 2.8, color: '#2ee6d6',
+          label: '[E] Safehouse (Full Heal, Clear Heat & Advance 6h)'
+        });
+      },
+
+      _buildNeonStripBlock(scene, cx, cz, bldBatches, bldMats) {
+        const shops = [
+          { dx: -14, dz: -14, w: 22, d: 20, h: 12, label: '24/7 GEAR MART', fg: '#fbbf24', zoneId: 'gear_shop', prompt: '[E] Open 24/7 Gear Mart (Medkit, Armor, Pistol)' },
+          { dx: 14, dz: -14, w: 22, d: 20, h: 14, label: 'MODA DISGUISE', fg: '#f472b6', zoneId: 'cloth_shop', prompt: '[E] Open Disguise Boutique ($60 Reset Outfit & Heat)' },
+          { dx: -14, dz: 14, w: 22, d: 22, h: 24, label: 'CLUB NEON', fg: '#38bdf8', zoneId: null },
+          { dx: 14, dz: 14, w: 22, d: 22, h: 28, label: 'METRO ARCADE', fg: '#34d399', zoneId: null }
+        ];
+        shops.forEach((s, i) => {
+          const ox = cx + s.dx, oz = cz + s.dz;
+          const b = BABYLON.MeshBuilder.CreateBox('neonB_' + i, { width: s.w, height: s.h, depth: s.d }, scene);
+          b.position.set(ox, s.h / 2 + 0.2, oz);
+          bldBatches[3].push(b);
+          this.addAABB(ox - s.w / 2, ox + s.w / 2, oz - s.d / 2, oz + s.d / 2, s.h, 'shop');
+
+          const sign = BABYLON.MeshBuilder.CreateBox('nSign_' + i, { width: 11, height: 2.2, depth: 0.3 }, scene);
+          sign.position.set(ox, 4.8, oz - s.d / 2 - 0.25);
+          sign.material = makeNeonSignMat(scene, s.label, '#0c0a1d', s.fg);
+
+          if (s.zoneId) {
+            const pad = BABYLON.MeshBuilder.CreateCylinder('zPad_' + i, { height: 0.1, diameter: 3.2, tessellation: 16 }, scene);
+            pad.position.set(ox, 0.25, oz - s.d / 2 - 2.8);
+            const pm = new BABYLON.StandardMaterial('zpm_' + i, scene);
+            pm.emissiveColor = BABYLON.Color3.FromHexString(s.fg);
+            pm.diffuseColor = pm.emissiveColor;
+            pad.material = pm;
+            this.zones.push({ id: s.zoneId, name: s.label, x: ox, z: oz - s.d / 2 - 2.8, radius: 3.0, color: s.fg, label: s.prompt });
+          }
+        });
+      },
+
+      _buildGarageAndDocks(scene, cx, cz, walkMat, bldBatches) {
+        // Turbo Garage Building
+        const gx = cx - 14, gz = cz + 14;
+        const gb = BABYLON.MeshBuilder.CreateBox('garageB', { width: 24, height: 10, depth: 20 }, scene);
+        gb.position.set(gx, 5.2, gz);
+        bldBatches[4].push(gb);
+        this.addAABB(gx - 12, gx + 12, gz - 10, gz + 10, 10, 'garage');
+
+        const sign = BABYLON.MeshBuilder.CreateBox('gSign', { width: 12, height: 2.2, depth: 0.3 }, scene);
+        sign.position.set(gx, 4.8, gz - 10.25);
+        sign.material = makeNeonSignMat(scene, 'TURBO RESPRAY', '#111827', '#ff6b35');
+
+        const gPad = BABYLON.MeshBuilder.CreateCylinder('gPad', { height: 0.1, diameter: 5.5, tessellation: 20 }, scene);
+        gPad.position.set(gx, 0.25, gz - 14.5);
+        const gpm = new BABYLON.StandardMaterial('gpm', scene);
+        gpm.emissiveColor = new BABYLON.Color3(1, 0.42, 0.2);
+        gpm.diffuseColor = gpm.emissiveColor;
+        gPad.material = gpm;
+        this.zones.push({
+          id: 'garage', name: 'Turbo Auto Garage', x: gx, z: gz - 14.5, radius: 4.5, color: '#ff6b35',
+          label: '[E] Repair & Respray Car ($75 — Clears Heat!)'
+        });
+
+        // Stunt Jump Ramp facing North!
+        const rampMat = new BABYLON.StandardMaterial('rampMat', scene);
+        rampMat.diffuseColor = new BABYLON.Color3(0.95, 0.55, 0.1);
+        const rx = cx + 16, rz = cz - 12;
+        const ramp = BABYLON.MeshBuilder.CreateBox('stuntRamp', { width: 8, height: 0.4, depth: 12 }, scene);
+        ramp.position.set(rx, 1.4, rz);
+        ramp.rotation.x = -0.24;
+        ramp.material = rampMat;
+        this.ramps.push({ minX: rx - 4, maxX: rx + 4, minZ: rz - 6, maxZ: rz + 6, height: 2.9 });
+
+        // Shipping Containers
+        const cColors = [[0.75, 0.22, 0.22], [0.18, 0.48, 0.72], [0.22, 0.62, 0.42]];
+        cColors.forEach((col, i) => {
+          const cm = new BABYLON.StandardMaterial('contM_' + i, scene);
+          cm.diffuseColor = new BABYLON.Color3(col[0], col[1], col[2]);
+          const px = cx + 14, pz = cz + 10 + i * 6.5;
+          const c = BABYLON.MeshBuilder.CreateBox('cont_' + i, { width: 12, height: 4.2, depth: 4.4 }, scene);
+          c.position.set(px, 2.3, pz);
+          c.material = cm;
+          this.shadowGen.addShadowCaster(c);
+          this.addAABB(px - 6, px + 6, pz - 2.2, pz + 2.2, 4.4, 'container');
+        });
+      },
+
+      _spawnPhysicsProps(scene) {
+        const coneMat = new BABYLON.StandardMaterial('coneMat', scene);
+        coneMat.diffuseColor = new BABYLON.Color3(1, 0.4, 0.05);
+        const crateMat = new BABYLON.StandardMaterial('crateMat', scene);
+        crateMat.diffuseColor = new BABYLON.Color3(0.62, 0.44, 0.24);
+        const barrelMat = new BABYLON.StandardMaterial('barrelMat', scene);
+        barrelMat.diffuseColor = new BABYLON.Color3(0.86, 0.14, 0.18);
+        barrelMat.emissiveColor = new BABYLON.Color3(0.2, 0.02, 0.02);
+
+        // Place cones & crates near intersections / sidewalks
+        for (let i = 0; i < 42; i++) {
+          const rX = this.roadCoords[i % this.roadCoords.length];
+          const rZ = this.roadCoords[Math.floor(i / 5) % this.roadCoords.length];
+          const px = rX + (i % 2 === 0 ? 7.6 : -7.6);
+          const pz = rZ + ((i % 3) - 1) * 18;
+          const isCone = i % 2 === 0;
+          const m = isCone
+            ? BABYLON.MeshBuilder.CreateCylinder('cone_' + i, { height: 0.9, diameterTop: 0.18, diameterBottom: 0.56, tessellation: 8 }, scene)
+            : BABYLON.MeshBuilder.CreateBox('crate_' + i, { width: 0.95, height: 0.95, depth: 0.95 }, scene);
+          m.position.set(px, 0.7, pz);
+          m.material = isCone ? coneMat : crateMat;
+          m.physicsImpostor = new BABYLON.PhysicsImpostor(m, isCone ? BABYLON.PhysicsImpostor.CylinderImpostor : BABYLON.PhysicsImpostor.BoxImpostor, { mass: isCone ? 8 : 22, restitution: 0.35, friction: 0.5 }, scene);
+          this.props.push(m);
+        }
+
+        // Explosive Red Barrels (shoot or ram!)
+        const barrelSpots = [
+          [55, -55], [75, -35], [32, -25], [-55, 60], [60, 50], [-20, -60], [105, -20], [-105, 25], [15, 95], [-95, -95]
+        ];
+        barrelSpots.forEach((sp, i) => {
+          const b = BABYLON.MeshBuilder.CreateCylinder('barrel_' + i, { height: 1.35, diameter: 0.85, tessellation: 12 }, scene);
+          b.position.set(sp[0], 0.9, sp[1]);
+          b.material = barrelMat;
+          b.physicsImpostor = new BABYLON.PhysicsImpostor(b, BABYLON.PhysicsImpostor.CylinderImpostor, { mass: 30, restitution: 0.25 }, scene);
+          this.barrels.push({ mesh: b, alive: true, respTimer: 0, home: new BABYLON.Vector3(sp[0], 0.9, sp[1]) });
+        });
+      },
+
+      _setupRain(scene) {
+        const ps = new BABYLON.ParticleSystem('rain', 1200, scene);
+        const dt = new BABYLON.DynamicTexture('rainDrop', 16, scene, false);
+        const c = dt.getContext();
+        c.fillStyle = '#bfe9ff';
+        c.fillRect(7, 0, 2, 16);
+        dt.update();
+        ps.particleTexture = dt;
+        ps.emitter = new BABYLON.Vector3(0, 24, 0);
+        ps.minEmitBox = new BABYLON.Vector3(-32, 0, -32);
+        ps.maxEmitBox = new BABYLON.Vector3(32, 0, 32);
+        ps.color1 = new BABYLON.Color4(0.75, 0.88, 1, 0.45);
+        ps.color2 = new BABYLON.Color4(0.6, 0.8, 1, 0.25);
+        ps.minSize = 0.35;
+        ps.maxSize = 0.65;
+        ps.minLifeTime = 0.45;
+        ps.maxLifeTime = 0.7;
+        ps.emitRate = 950;
+        ps.direction1 = new BABYLON.Vector3(-1, -28, 0);
+        ps.direction2 = new BABYLON.Vector3(-1.5, -34, 0);
+        ps.minEmitPower = 1;
+        ps.maxEmitPower = 1.4;
+        this.rainSys = ps;
+      },
+
+      toggleRain(on) {
+        this.isRaining = on;
+        if (!this.rainSys) return;
+        if (on) this.rainSys.start();
+        else this.rainSys.stop();
+      },
+
+      updateAtmosphere(dt, focusPos = null) {
+        this.timeOfDay = (this.timeOfDay + (dt / CFG.DAY_SECONDS) * 24) % 24;
+        if (this.rainSys && focusPos) {
+          this.rainSys.emitter.set(focusPos.x, 24, focusPos.z);
+        }
+
+        // Sun arc across sky
+        const phase = ((this.timeOfDay - 6) / 24) * Math.PI * 2;
+        const sunY = Math.sin(phase);
+        const sunX = Math.cos(phase);
+        const sunDir = new BABYLON.Vector3(sunX * 0.7, Math.max(sunY, -0.25), 0.42).normalize();
+
+        this.skyMat.sunPosition = sunDir.scale(400);
+        const dayFactor = clamp((sunY + 0.12) / 0.55, 0, 1);
+        const duskFactor = clamp(1 - Math.abs(sunY) * 3.5, 0, 1);
+
+        this.sunLight.direction = sunDir.scale(-1);
+        this.sunLight.position = sunDir.scale(180);
+        this.sunLight.intensity = lerp(0.18, 1.15, dayFactor) * (this.isRaining ? 0.65 : 1);
+        this.hemiLight.intensity = lerp(0.28, 0.68, dayFactor);
+
+        // Fog & Sky mood
+        if (dayFactor > 0.35) {
+          this.skyMat.luminance = this.isRaining ? 0.72 : 1.05;
+          this.skyMat.turbidity = this.isRaining ? 12 : 4;
+        } else {
+          this.skyMat.luminance = 0.25;
+          this.skyMat.turbidity = 14;
+        }
+        const fogR = lerp(0.04, 0.55, dayFactor) + duskFactor * 0.22;
+        const fogG = lerp(0.06, 0.68, dayFactor) + duskFactor * 0.08;
+        const fogB = lerp(0.11, 0.82, dayFactor);
+        this.sunLight.getScene().fogColor.set(fogR, fogG, fogB);
+
+        // Nighttime building windows & streetlamp glow
+        const nightFactor = 1 - dayFactor;
+        const winScale = lerp(0.08, 0.72, nightFactor);
+        for (const wm of this.windowMats) wm.emissiveColor.set(winScale, winScale, winScale * 1.08);
+        if (this.lampBulbMat) {
+          this.lampBulbMat.emissiveColor.set(lerp(0.1, 1.0, nightFactor), lerp(0.1, 0.86, nightFactor), lerp(0.06, 0.5, nightFactor));
+        }
+      },
+
+      explodeAt(scene, pos, radius = 9) {
+        AudioSys.play('boom', pos);
+        // Shockwave flash sphere
+        const flash = BABYLON.MeshBuilder.CreateSphere('expFlash', { diameter: 2 }, scene);
+        flash.position.copyFrom(pos);
+        const fm = new BABYLON.StandardMaterial('fm', scene);
+        fm.emissiveColor = new BABYLON.Color3(1, 0.55, 0.12);
+        fm.diffuseColor = fm.emissiveColor;
+        flash.material = fm;
+        let t = 0;
+        const obs = scene.onBeforeRenderObservable.add(() => {
+          t += scene.getEngine().getDeltaTime() / 1000;
+          const s = 1 + t * 18;
+          flash.scaling.set(s, s, s);
+          fm.alpha = clamp(1 - t * 3.2, 0, 1);
+          if (t > 0.32) {
+            scene.onBeforeRenderObservable.remove(obs);
+            flash.dispose();
+          }
+        });
+        // Cannon Physics Impulse on props
+        for (const p of this.props) {
+          if (!p.physicsImpostor) continue;
+          const d = BABYLON.Vector3.Distance(p.position, pos);
+          if (d < radius && d > 0.1) {
+            const dir = p.position.subtract(pos).normalize().add(new BABYLON.Vector3(0, 0.8, 0));
+            p.physicsImpostor.applyImpulse(dir.scale((1 - d / radius) * 280), p.getAbsolutePosition());
+          }
+        }
+      }
+    };
+
+    // =========================================================================
+    // 5. ARTICULATED HUMANOID RIG BUILDER (Player + All Citizens)
+    // =========================================================================
+    function createHumanRig(scene, opts = {}) {
+      const skin = opts.skin || SKIN_TONES[0];
+      const shirt = opts.shirt || OUTFIT_COLORS[0];
+      const pants = opts.pants || [0.16, 0.19, 0.25];
+      const hair = opts.hair || HAIR_COLORS[0];
+      const scale = opts.scale || 1.0;
+
+      const root = new BABYLON.TransformNode('humanRoot', scene);
+      root.scaling.set(scale, scale, scale);
+
+      const mkMat = (col, emi = null) => {
+        const m = new BABYLON.StandardMaterial('hm', scene);
+        m.diffuseColor = new BABYLON.Color3(col[0], col[1], col[2]);
+        if (emi) m.emissiveColor = new BABYLON.Color3(emi[0], emi[1], emi[2]);
+        return m;
+      };
+      const skinM = mkMat(skin);
+      const shirtM = mkMat(shirt);
+      const pantsM = mkMat(pants);
+      const hairM = mkMat(hair);
+
+      const hips = new BABYLON.TransformNode('hips', scene);
+      hips.parent = root;
+      hips.position.y = 0.88;
+
+      const torso = BABYLON.MeshBuilder.CreateBox('torso', { width: 0.46, height: 0.58, depth: 0.26 }, scene);
+      torso.parent = hips;
+      torso.position.y = 0.30;
+      torso.material = shirtM;
+
+      const head = BABYLON.MeshBuilder.CreateBox('head', { width: 0.30, height: 0.32, depth: 0.30 }, scene);
+      head.parent = hips;
+      head.position.y = 0.78;
+      head.material = skinM;
+
+      const hairCap = BABYLON.MeshBuilder.CreateBox('hair', { width: 0.33, height: 0.14, depth: 0.33 }, scene);
+      hairCap.parent = head;
+      hairCap.position.y = 0.13;
+      hairCap.material = hairM;
+
+      if (opts.longHair) {
+        const hairBack = BABYLON.MeshBuilder.CreateBox('hairBack', { width: 0.32, height: 0.28, depth: 0.12 }, scene);
+        hairBack.parent = head;
+        hairBack.position.set(0, -0.02, -0.14);
+        hairBack.material = hairM;
+      }
+
+      if (opts.isCop) {
+        const badge = BABYLON.MeshBuilder.CreateBox('badge', { width: 0.08, height: 0.09, depth: 0.04 }, scene);
+        badge.parent = torso;
+        badge.position.set(0.11, 0.14, 0.13);
+        badge.material = mkMat([0.95, 0.8, 0.2], [0.4, 0.32, 0.05]);
+      }
+
+      const mkLimb = (name, w, h, d, x, y, mat) => {
+        const piv = new BABYLON.TransformNode(name + 'Piv', scene);
+        piv.parent = hips;
+        piv.position.set(x, y, 0);
+        const m = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+        m.parent = piv;
+        m.position.y = -h / 2;
+        m.material = mat;
+        return piv;
+      };
+
+      const leftArm = mkLimb('lArm', 0.15, 0.54, 0.15, -0.32, 0.55, shirtM);
+      const rightArm = mkLimb('rArm', 0.15, 0.54, 0.15, 0.32, 0.55, shirtM);
+      const leftLeg = mkLimb('lLeg', 0.18, 0.62, 0.18, -0.13, 0.02, pantsM);
+      const rightLeg = mkLimb('rLeg', 0.18, 0.62, 0.18, 0.13, 0.02, pantsM);
+
+      // Held Pistol & Calling Phone props
+      const gunMesh = BABYLON.MeshBuilder.CreateBox('pistol', { width: 0.07, height: 0.13, depth: 0.26 }, scene);
+      gunMesh.parent = rightArm;
+      gunMesh.position.set(0, -0.52, 0.12);
+      gunMesh.material = mkMat([0.12, 0.14, 0.18]);
+      gunMesh.isVisible = false;
+
+      const phoneMesh = BABYLON.MeshBuilder.CreateBox('phone', { width: 0.05, height: 0.14, depth: 0.09 }, scene);
+      phoneMesh.parent = rightArm;
+      phoneMesh.position.set(-0.04, -0.52, 0.06);
+      phoneMesh.material = mkMat([0.1, 0.8, 0.95], [0.2, 0.9, 1.0]);
+      phoneMesh.isVisible = false;
+
+      return {
+        root, hips, torso, head, shirtM,
+        leftArm, rightArm, leftLeg, rightLeg,
+        gunMesh, phoneMesh, walkCycle: Math.random() * 6,
+        animate(speed, dt, pose = 'normal') {
+          this.gunMesh.isVisible = (pose === 'aim');
+          this.phoneMesh.isVisible = (pose === 'phone');
+
+          if (pose === 'down') {
+            this.hips.position.y = 0.22;
+            this.hips.rotation.x = Math.PI / 2;
+            return;
+          }
+          this.hips.rotation.x = 0;
+          if (pose === 'sit') {
+            this.hips.position.y = 0.52;
+            this.leftLeg.rotation.x = -1.3;
+            this.rightLeg.rotation.x = -1.3;
+            this.leftArm.rotation.x = -0.8;
+            this.rightArm.rotation.x = -0.8;
+            return;
+          }
+
+          this.hips.position.y = 0.88;
+          if (speed > 0.3) {
+            this.walkCycle += dt * speed * 1.9;
+            const sw = Math.sin(this.walkCycle) * Math.min(0.85, speed * 0.14);
+            this.leftLeg.rotation.x = sw;
+            this.rightLeg.rotation.x = -sw;
+            this.leftArm.rotation.x = -sw * 0.75;
+            this.rightArm.rotation.x = sw * 0.75;
+            this.hips.position.y = 0.88 + Math.abs(Math.cos(this.walkCycle)) * 0.05;
+          } else {
+            this.leftLeg.rotation.x = lerp(this.leftLeg.rotation.x, 0, dt * 10);
+            this.rightLeg.rotation.x = lerp(this.rightLeg.rotation.x, 0, dt * 10);
+            this.leftArm.rotation.x = lerp(this.leftArm.rotation.x, 0, dt * 10);
+            this.rightArm.rotation.x = lerp(this.rightArm.rotation.x, 0, dt * 10);
+          }
+
+          if (pose === 'aim') this.rightArm.rotation.x = -1.48;
+          else if (pose === 'punch') {
+            this.rightArm.rotation.x = -1.75;
+            this.leftArm.rotation.x = -0.9;
+          } else if (pose === 'phone') {
+            this.rightArm.rotation.x = -2.25;
+            this.rightArm.rotation.z = -0.35;
+          } else if (pose === 'handsup') {
+            this.leftArm.rotation.x = -2.65;
+            this.rightArm.rotation.x = -2.65;
+          } else {
+            this.rightArm.rotation.z = 0;
+          }
+        },
+        dispose() {
+          this.root.dispose();
+        }
+      };
+    }
+
+    // =========================================================================
+    // 6. VEHICLES, TRAFFIC AI & TAXI / RESPRAY SYSTEMS
+    // =========================================================================
+    const VehicleSys = {
+      vehicles: [],
+      yukaMgr: null,
+
+      createVehicle(scene, typeKey, x, z, rotY = 0, isTraffic = false) {
+        const def = VEHICLE_DEFS[typeKey];
+        const root = new BABYLON.TransformNode('veh_' + typeKey, scene);
+        root.position.set(x, 0, z);
+        root.rotation.y = rotY;
+
+        const tiltNode = new BABYLON.TransformNode('vehTilt', scene);
+        tiltNode.parent = root;
+
+        const bodyMat = new BABYLON.StandardMaterial('vBody', scene);
+        bodyMat.diffuseColor = new BABYLON.Color3(def.color[0], def.color[1], def.color[2]);
+        bodyMat.specularColor = new BABYLON.Color3(0.45, 0.45, 0.5);
+
+        const body = BABYLON.MeshBuilder.CreateBox('vHull', { width: def.wid, height: def.h * 0.55, depth: def.len }, scene);
+        body.parent = tiltNode;
+        body.position.y = 0.55;
+        body.material = bodyMat;
+        CitySys.shadowGen.addShadowCaster(body);
+
+        const cabMat = new BABYLON.StandardMaterial('vCab', scene);
+        cabMat.diffuseColor = new BABYLON.Color3(0.10, 0.14, 0.20);
+        cabMat.specularColor = new BABYLON.Color3(0.8, 0.85, 0.95);
+        const cab = BABYLON.MeshBuilder.CreateBox('vCab', { width: def.wid * 0.84, height: def.h * 0.45, depth: def.len * 0.48 }, scene);
+        cab.parent = tiltNode;
+        cab.position.set(0, 0.55 + def.h * 0.45, -def.len * 0.05);
+        cab.material = cabMat;
+
+        // Wheels
+        const wheelMat = new BABYLON.StandardMaterial('wMat', scene);
+        wheelMat.diffuseColor = new BABYLON.Color3(0.08, 0.09, 0.10);
+        const wheels = [];
+        const wx = def.wid * 0.48, wz = def.len * 0.32;
+        for (const [sx, sz] of [[-wx, wz], [wx, wz], [-wx, -wz], [wx, -wz]]) {
+          const w = BABYLON.MeshBuilder.CreateCylinder('whl', { height: 0.26, diameter: 0.66, tessellation: 12 }, scene);
+          w.parent = root;
+          w.position.set(sx, 0.33, sz);
+          w.rotation.z = Math.PI / 2;
+          w.material = wheelMat;
+          wheels.push(w);
+        }
+
+        // Headlights & Taillights
+        const headMat = new BABYLON.StandardMaterial('hlMat', scene);
+        headMat.diffuseColor = new BABYLON.Color3(1, 0.98, 0.85);
+        headMat.emissiveColor = new BABYLON.Color3(0.9, 0.85, 0.65);
+        const tailMat = new BABYLON.StandardMaterial('tlMat', scene);
+        tailMat.diffuseColor = new BABYLON.Color3(0.8, 0.1, 0.1);
+        tailMat.emissiveColor = new BABYLON.Color3(0.8, 0.08, 0.08);
+        for (const sx of [-def.wid * 0.34, def.wid * 0.34]) {
+          const hl = BABYLON.MeshBuilder.CreateBox('hl', { width: 0.34, height: 0.18, depth: 0.08 }, scene);
+          hl.parent = tiltNode;
+          hl.position.set(sx, 0.56, def.len * 0.5 + 0.02);
+          hl.material = headMat;
+          const tl = BABYLON.MeshBuilder.CreateBox('tl', { width: 0.36, height: 0.16, depth: 0.08 }, scene);
+          tl.parent = tiltNode;
+          tl.position.set(sx, 0.58, -def.len * 0.5 - 0.02);
+          tl.material = tailMat;
+        }
+
+        // Special trim (Taxi sign, Police lightbar, Racing stripe)
+        let sirenBars = null;
+        if (def.taxi) {
+          const sign = BABYLON.MeshBuilder.CreateBox('taxiTop', { width: 0.65, height: 0.24, depth: 0.34 }, scene);
+          sign.parent = tiltNode;
+          sign.position.set(0, 0.55 + def.h * 0.72, -def.len * 0.05);
+          sign.material = makeNeonSignMat(scene, 'TAXI', '#111', '#fbbf24');
+        }
+        if (def.police) {
+          const barR = BABYLON.MeshBuilder.CreateBox('sR', { width: 0.45, height: 0.18, depth: 0.28 }, scene);
+          barR.parent = tiltNode;
+          barR.position.set(-0.26, 0.55 + def.h * 0.72, -def.len * 0.05);
+          const mR = new BABYLON.StandardMaterial('mR', scene);
+          mR.emissiveColor = new BABYLON.Color3(1, 0.1, 0.15);
+          barR.material = mR;
+          const barB = BABYLON.MeshBuilder.CreateBox('sB', { width: 0.45, height: 0.18, depth: 0.28 }, scene);
+          barB.parent = tiltNode;
+          barB.position.set(0.26, 0.55 + def.h * 0.72, -def.len * 0.05);
+          const mB = new BABYLON.StandardMaterial('mB', scene);
+          mB.emissiveColor = new BABYLON.Color3(0.15, 0.45, 1);
+          barB.material = mB;
+          sirenBars = { mR, mB };
+        }
+        if (def.stripe) {
+          const st = BABYLON.MeshBuilder.CreateBox('stripe', { width: 0.45, height: 0.03, depth: def.len * 0.96 }, scene);
+          st.parent = tiltNode;
+          st.position.set(0, 0.55 + def.h * 0.28, 0);
+          const stm = new BABYLON.StandardMaterial('stm', scene);
+          stm.diffuseColor = new BABYLON.Color3(0.95, 0.95, 0.95);
+          st.material = stm;
+        }
+
+        // Yuka AI Traffic Driver
+        let yukaAgent = null;
+        if (isTraffic) {
+          yukaAgent = new YUKA.Vehicle();
+          yukaAgent.position.set(x, 0, z);
+          yukaAgent.maxSpeed = def.police ? 18 : 13.5;
+          yukaAgent.maxForce = 18;
+          const path = new YUKA.Path();
+          path.loop = true;
+          const laneChoices = [-82, 0, 82];
+          const cA = laneChoices[Math.floor(Math.random() * laneChoices.length)];
+          const cB = cA === 82 ? -82 : 82;
+          const minC = Math.min(cA, cB) + 3.5, maxC = Math.max(cA, cB) - 3.5;
+          path.add(new YUKA.Vector3(minC, 0, minC));
+          path.add(new YUKA.Vector3(maxC, 0, minC));
+          path.add(new YUKA.Vector3(maxC, 0, maxC));
+          path.add(new YUKA.Vector3(minC, 0, maxC));
+          const follow = new YUKA.FollowPathBehavior(path, 5.5);
+          yukaAgent.steering.add(follow);
+          this.yukaMgr.add(yukaAgent);
+        }
+
+        const veh = {
+          id: Math.random().toString(36).slice(2, 8),
+          type: typeKey,
+          def,
+          root, tiltNode, bodyMat, wheels, sirenBars,
+          x, y: 0, z, vy: 0, rotY,
+          speed: 0,
+          hp: 100,
+          sirenOn: def.police && isTraffic,
+          driverNpc: null,
+          yukaAgent,
+          isTraffic,
+          isCopCar: !!def.police,
+          occupantPlayer: false
+        };
+        this.vehicles.push(veh);
+        return veh;
+      },
+
+      init(scene) {
+        this.yukaMgr = new YUKA.EntityManager();
+
+        // Parked hero & district vehicles
+        this.createVehicle(scene, 'muscle', -6, -34, 0, false);       // Right outside Safehouse!
+        this.createVehicle(scene, 'taxi', 4, -22, Math.PI, false);     // Taxi nearby
+        this.createVehicle(scene, 'super', 56, 38, -Math.PI / 2, false); // Neon Strip supercar
+        this.createVehicle(scene, 'truck', 50, -64, 0.5, false);       // Auto & Docks pickup
+        this.createVehicle(scene, 'sedan', -76, 44, Math.PI / 2, false);
+        this.createVehicle(scene, 'police', 6, 76, Math.PI / 2, false);
+
+        // Live Traffic Cars with NPC Drivers (spawned cleanly on their road loop)
+        const trafficTypes = ['sedan', 'taxi', 'sedan', 'muscle', 'truck', 'sedan', 'super', 'taxi', 'sedan', 'police'];
+        const roadLoops = [[-78.5, 78.5], [-160.5, -3.5], [3.5, 160.5], [-160.5, 160.5]];
+        for (let i = 0; i < CFG.MAX_TRAFFIC; i++) {
+          const lp = roadLoops[i % roadLoops.length];
+          const mn = lp[0], mx = lp[1];
+          const edge = i % 4;
+          const t = ((i * 0.29) % 0.7) + 0.15;
+          const rx = edge === 0 ? mn : edge === 2 ? mx : lerp(mn, mx, t);
+          const rz = edge === 1 ? mn : edge === 3 ? mx : lerp(mn, mx, t);
+          const tKey = trafficTypes[i % trafficTypes.length];
+          const v = this.createVehicle(scene, tKey, rx, rz, 0, true);
+          // Override Yuka loop to match this exact loop
+          v.yukaAgent.steering.clear();
+          const path = new YUKA.Path();
+          path.loop = true;
+          path.add(new YUKA.Vector3(mn, 0, mn));
+          path.add(new YUKA.Vector3(mx, 0, mn));
+          path.add(new YUKA.Vector3(mx, 0, mx));
+          path.add(new YUKA.Vector3(mn, 0, mx));
+          for (let s = 0; s < edge; s++) path.advance();
+          v.yukaAgent.steering.add(new YUKA.FollowPathBehavior(path, 5.5));
+          const driver = NpcSys.spawnNpc(scene, rx, rz, tKey === 'police' ? 'Officer' : 'Driver', v);
+          v.driverNpc = driver;
+        }
+      },
+
+      respray(veh) {
+        const cols = [[0.15, 0.82, 0.72], [0.95, 0.35, 0.15], [0.22, 0.45, 0.92], [0.90, 0.22, 0.65], [0.94, 0.82, 0.16], [0.16, 0.18, 0.22]];
+        const c = cols[Math.floor(Math.random() * cols.length)];
+        veh.bodyMat.diffuseColor.set(c[0], c[1], c[2]);
+        veh.hp = 100;
+      },
+
+      spawnPoliceCruiser(scene, targetPos) {
+        const activeCops = this.vehicles.filter(v => v.isCopCar && v.driverNpc && v.driverNpc.hp > 0).length;
+        if (activeCops >= 4) return;
+        const edge = CitySys.roadCoords[Math.floor(Math.random() * 5)];
+        const sx = Math.random() < 0.5 ? edge : (Math.random() < 0.5 ? -160 : 160);
+        const sz = Math.random() < 0.5 ? (Math.random() < 0.5 ? -160 : 160) : edge;
+        if (dist2D(sx, sz, targetPos.x, targetPos.z) < 45) return;
+        const v = this.createVehicle(scene, 'police', sx, sz, 0, true);
+        v.sirenOn = true;
+        const cop = NpcSys.spawnNpc(scene, sx, sz, 'Officer', v);
+        v.driverNpc = cop;
+      },
+
+      update(dt, scene, player, input) {
+        this.yukaMgr.update(dt);
+        let nearestSirenDist = 999;
+
+        for (const v of this.vehicles) {
+          // Flashing police lightbars
+          if (v.sirenBars) {
+            if (v.sirenOn) {
+              const flash = Math.sin(performance.now() * 0.018) > 0;
+              v.sirenBars.mR.emissiveColor.set(flash ? 1.5 : 0.05, 0.05, 0.08);
+              v.sirenBars.mB.emissiveColor.set(0.05, 0.25, flash ? 0.08 : 1.5);
+              const d = dist2D(v.x, v.z, player.x, player.z);
+              if (d < nearestSirenDist) nearestSirenDist = d;
+            } else {
+              v.sirenBars.mR.emissiveColor.set(0.15, 0.02, 0.02);
+              v.sirenBars.mB.emissiveColor.set(0.02, 0.06, 0.2);
+            }
+          }
+
+          if (v.occupantPlayer) {
+            // Player Driving Physics
+            const throttle = (input.w ? 1 : 0) - (input.s ? 1 : 0);
+            const steer = (input.d ? 1 : 0) - (input.a ? 1 : 0);
+            const boost = input.shift && (v.type === 'super' || v.type === 'muscle') ? 1.28 : 1.0;
+            const maxS = v.def.maxSpeed * boost;
+
+            if (throttle > 0) v.speed += v.def.accel * boost * dt;
+            else if (throttle < 0) v.speed -= v.def.accel * 1.15 * dt;
+            else v.speed *= Math.pow(0.28, dt);
+
+            if (input.space) v.speed *= Math.pow(0.12, dt); // Handbrake drift!
+            v.speed = clamp(v.speed, -13, maxS);
+
+            const speedFactor = clamp(Math.abs(v.speed) / 8, 0.15, 1.0) * (v.speed >= -0.2 ? 1 : -1);
+            const driftBonus = input.space ? 1.38 : 1.0;
+            if (Math.abs(v.speed) > 0.4) {
+              v.rotY += steer * v.def.turn * speedFactor * driftBonus * dt;
+            }
+
+            // Suspension roll & pitch juice
+            v.tiltNode.rotation.z = lerp(v.tiltNode.rotation.z, -steer * clamp(Math.abs(v.speed) / 25, 0, 1) * 0.08, dt * 8);
+            v.tiltNode.rotation.x = lerp(v.tiltNode.rotation.x, -throttle * 0.04, dt * 8);
+
+            const nx = v.x + Math.sin(v.rotY) * v.speed * dt;
+            const nz = v.z + Math.cos(v.rotY) * v.speed * dt;
+
+            const col = CitySys.resolveCircle(nx, nz, v.def.wid * 0.56);
+            if (col.hit && Math.abs(v.speed) > 6) {
+              AudioSys.play('crash', v.root.position);
+              v.speed *= -0.32;
+            } else if (col.hit) {
+              v.speed *= 0.25;
+            }
+            v.x = col.x;
+            v.z = col.z;
+
+            // Ramp / Gravity airtime
+            const groundH = CitySys.getRampHeight(v.x, v.z);
+            if (v.y <= groundH + 0.06 && v.vy <= 0 && groundH > 0.1 && Math.abs(v.speed) > 8) {
+              v.vy = Math.abs(v.speed) * 0.24;
+            }
+            v.vy -= 22 * dt;
+            v.y += v.vy * dt;
+            if (v.y <= groundH) {
+              if (v.vy < -8) AudioSys.play('crash', v.root.position);
+              v.y = groundH;
+              v.vy = 0;
+            }
+
+            // Audio loops
+            if (AudioSys.ready) {
+              const spNorm = Math.abs(v.speed) / v.def.maxSpeed;
+              AudioSys.loops.engine.volume(0.18 + spNorm * 0.28);
+              AudioSys.loops.engine.rate(0.7 + spNorm * 1.45);
+              const skidding = input.space && Math.abs(v.speed) > 9;
+              AudioSys.loops.skid.volume(skidding ? 0.32 : 0.0);
+            }
+
+            // Ramming Cannon physics props & Explosive Barrels
+            if (Math.abs(v.speed) > 3) {
+              for (const p of CitySys.props) {
+                if (!p.physicsImpostor) continue;
+                const d = dist2D(v.x, v.z, p.position.x, p.position.z);
+                if (d < 2.2) {
+                  const push = new BABYLON.Vector3(Math.sin(v.rotY), 0.35, Math.cos(v.rotY)).scale(Math.abs(v.speed) * 8);
+                  p.physicsImpostor.applyImpulse(push, p.getAbsolutePosition());
+                }
+              }
+              for (const b of CitySys.barrels) {
+                if (!b.alive) continue;
+                if (dist2D(v.x, v.z, b.mesh.position.x, b.mesh.position.z) < 2.3) {
+                  CombatSys.detonateBarrel(scene, b);
+                }
+              }
+              // Hit NPCs if speeding
+              if (Math.abs(v.speed) > 7) {
+                for (const n of NpcSys.npcs) {
+                  if (n.hp <= 0 || n.inVehicle || n.isCrew) continue;
+                  if (dist2D(v.x, v.z, n.x, n.z) < 1.9) {
+                    NpcSys.damageNpc(scene, n, Math.abs(v.speed) * 2.8, 'vehicle');
+                    AudioSys.play('crash', v.root.position);
+                  }
+                }
+              }
+            }
+          } else if (v.driverNpc && v.driverNpc.hp > 0 && v.yukaAgent) {
+            // AI Driver (Traffic or Police Pursuit!)
+            if (v.isCopCar && NpcSys.wantedStars > 0) {
+              v.sirenOn = true;
+              v.yukaAgent.maxSpeed = 21 + NpcSys.wantedStars * 1.8;
+              const toPlayer = new YUKA.Vector3(player.x - v.x, 0, player.z - v.z);
+              const d = toPlayer.length();
+              if (d > 8) {
+                toPlayer.normalize().multiplyScalar(v.yukaAgent.maxSpeed);
+                v.yukaAgent.velocity.copy(toPlayer);
+                v.yukaAgent.position.x += v.yukaAgent.velocity.x * dt * 0.85;
+                v.yukaAgent.position.z += v.yukaAgent.velocity.z * dt * 0.85;
+              } else {
+                // Cop exits cruiser on foot to arrest/engage!
+                NpcSys.exitVehicle(v.driverNpc, v);
+              }
+            }
+
+            // Avoid crashing into player/other vehicles
+            const dPlayer = dist2D(v.yukaAgent.position.x, v.yukaAgent.position.z, player.x, player.z);
+            const blocked = !v.isCopCar && dPlayer < 6.5;
+            if (!blocked) {
+              const col = CitySys.resolveCircle(v.yukaAgent.position.x, v.yukaAgent.position.z, v.def.wid * 0.52);
+              v.x = col.x;
+              v.z = col.z;
+              v.yukaAgent.position.x = col.x;
+              v.yukaAgent.position.z = col.z;
+              const vel = v.yukaAgent.velocity;
+              v.speed = Math.hypot(vel.x, vel.z);
+              if (v.speed > 0.6) {
+                const targetRot = Math.atan2(vel.x, vel.z);
+                v.rotY = lerp(v.rotY, v.rotY + wrapAngle(targetRot - v.rotY), dt * 6);
+              }
+            } else {
+              v.speed = 0;
+            }
+          } else {
+            // Parked empty car coasting to stop
+            v.speed *= Math.pow(0.15, dt);
+            if (Math.abs(v.speed) > 0.2) {
+              const col = CitySys.resolveCircle(v.x + Math.sin(v.rotY) * v.speed * dt, v.z + Math.cos(v.rotY) * v.speed * dt, v.def.wid * 0.54);
+              v.x = col.x;
+              v.z = col.z;
+            }
+          }
+
+          // Sync transform & wheel spin
+          v.root.position.set(v.x, v.y, v.z);
+          v.root.rotation.y = v.rotY;
+          for (const w of v.wheels) w.rotation.x += v.speed * dt * 1.4;
+        }
+
+        // Spatial Siren Loop
+        if (AudioSys.ready) {
+          const sirenVol = nearestSirenDist < 90 ? clamp((1 - nearestSirenDist / 90) * 0.35, 0, 0.35) : 0;
+          AudioSys.loops.siren.volume(sirenVol);
+        }
+      }
+    };
+
+    // =========================================================================
+    // 7. YUKA AI CITIZENS, CREW, WITNESSES & UNIVERSAL INTERACTION
+    // =========================================================================
+    const NpcSys = {
+      npcs: [],
+      yukaMgr: null,
+      wantedStars: 0,
+      evadeTimer: 0,
+      witnessCaller: null,
+      witnessProgress: 0,
+      activeTarget: null,
+
+      spawnNpc(scene, x, z, role = 'Citizen', vehicle = null) {
+        if (!vehicle) {
+          const safe = CitySys.resolveCircle(x, z, 0.6);
+          x = safe.x; z = safe.z;
+        }
+        const isCop = role === 'Officer';
+        const isShop = role === 'Shopkeeper';
+        const isMech = role === 'Mechanic';
+        const isCrewRole = role === 'Street Crew';
+        const shirt = isCop ? [0.10, 0.17, 0.34]
+          : isShop ? [0.95, 0.65, 0.14]
+          : isMech ? [0.85, 0.32, 0.12]
+          : OUTFIT_COLORS[Math.floor(Math.random() * OUTFIT_COLORS.length)];
+        const skin = SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)];
+        const hair = HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)];
+
+        const rig = createHumanRig(scene, {
+          skin, shirt, hair,
+          longHair: !isCop && Math.random() < 0.48,
+          isCop
+        });
+        rig.root.position.set(x, 0, z);
+
+        const yukaAgent = new YUKA.Vehicle();
+        yukaAgent.position.set(x, 0, z);
+        yukaAgent.maxSpeed = isCop ? 6.8 : 2.6;
+        yukaAgent.maxForce = 12;
+        const wander = new YUKA.WanderBehavior();
+        wander.radius = 2.0;
+        wander.distance = 3.5;
+        wander.jitter = 2.2;
+        yukaAgent.steering.add(wander);
+        this.yukaMgr.add(yukaAgent);
+
+        const personalities = ['Friendly', 'Timid', 'Bold', 'Hustler'];
+        const name = (isCop ? 'Ofc. ' : '') + NPC_FIRST[Math.floor(Math.random() * NPC_FIRST.length)] + ' ' + NPC_LAST[Math.floor(Math.random() * NPC_LAST.length)];
+        const npc = {
+          id: Math.random().toString(36).slice(2, 9),
+          name,
+          role,
+          personality: isCop ? 'Bold' : personalities[Math.floor(Math.random() * personalities.length)],
+          disposition: isCrewRole ? 10 : 0, // -100..+100
+          cash: isCop ? 35 : (25 + Math.floor(Math.random() * 115)),
+          hp: isCop ? 115 : (isCrewRole ? 110 : 75),
+          maxHp: isCop ? 115 : 75,
+          x, z, rotY: Math.random() * Math.PI * 2,
+          rig, yukaAgent, wander,
+          state: vehicle ? 'driving' : (isShop || isMech ? 'stationed' : 'roam'),
+          homeX: x, homeZ: z,
+          inVehicle: vehicle,
+          isCrew: false,
+          hasGun: isCop || isCrewRole || Math.random() < 0.14,
+          shootCd: 0,
+          punchCd: 0,
+          surrenderTimer: 0,
+          respawnTimer: 0,
+          speech: '',
+          speechTimer: 0
+        };
+        if (vehicle) rig.root.setEnabled(false);
+        this.npcs.push(npc);
+        return npc;
+      },
+
+      init(scene) {
+        this.yukaMgr = new YUKA.EntityManager();
+
+        // Stationed Shopkeepers & Mechanic at City Zones
+        const gearZone = CitySys.zones.find(z => z.id === 'gear_shop');
+        if (gearZone) this.spawnNpc(scene, gearZone.x + 2.5, gearZone.z + 1.0, 'Shopkeeper');
+        const clothZone = CitySys.zones.find(z => z.id === 'cloth_shop');
+        if (clothZone) this.spawnNpc(scene, clothZone.x + 2.5, clothZone.z + 1.0, 'Shopkeeper');
+        const garZone = CitySys.zones.find(z => z.id === 'garage');
+        if (garZone) this.spawnNpc(scene, garZone.x + 3.8, garZone.z + 1.5, 'Mechanic');
+
+        // Roaming Adult Citizens, Street Crew & Foot Police
+        const spots = [
+          [-41, 41], [-45, 36], [-36, 46], [-26, 41], [-55, 42], // Central Plaza hangout!
+          [-6, -24], [8, -44], [-14, -42], [14, 18], [40, 26], [58, 32],
+          [32, 60], [-30, 82], [-82, 30], [82, -20], [45, -45], [-90, -50],
+          [110, 75], [-110, 105], [75, 110], [-75, -110], [10, 115], [115, -80],
+          [-20, 12], [25, -12], [-50, -10], [50, 10], [-10, 70], [70, 70]
+        ];
+        spots.forEach((sp, idx) => {
+          const role = idx % 8 === 0 ? 'Officer' : (idx % 6 === 0 ? 'Street Crew' : 'Citizen');
+          this.spawnNpc(scene, sp[0], sp[1], role);
+        });
+      },
+
+      say(npc, text, sec = 3.6) {
+        npc.speech = text;
+        npc.speechTimer = sec;
+      },
+
+      exitVehicle(npc, veh) {
+        if (!npc) return;
+        veh.driverNpc = null;
+        npc.inVehicle = null;
+        npc.x = veh.x - Math.cos(veh.rotY) * 2.1;
+        npc.z = veh.z + Math.sin(veh.rotY) * 2.1;
+        npc.yukaAgent.position.set(npc.x, 0, npc.z);
+        npc.rig.root.setEnabled(true);
+        npc.rig.root.position.set(npc.x, 0, npc.z);
+        npc.state = npc.role === 'Officer' && this.wantedStars > 0 ? 'hostile' : 'flee';
+      },
+
+      reportCrime(originPos, severity = 1) {
+        if (this.wantedStars >= 5) {
+          this.evadeTimer = CFG.EVADE_TIME;
+          return;
+        }
+        // Foot cops nearby immediately engage
+        for (const n of this.npcs) {
+          if (n.hp > 0 && n.role === 'Officer' && dist2D(n.x, n.z, originPos.x, originPos.z) < 34) {
+            n.state = 'hostile';
+            this.wantedStars = Math.max(this.wantedStars, severity);
+            this.evadeTimer = CFG.EVADE_TIME;
+            return;
+          }
+        }
+        // Otherwise find closest civilian witness to dial 911!
+        if (!this.witnessCaller) {
+          let best = null, bestD = 30;
+          for (const n of this.npcs) {
+            if (n.hp <= 0 || n.inVehicle || n.isCrew || n.state === 'surrender' || n.state === 'hostile') continue;
+            const d = dist2D(n.x, n.z, originPos.x, originPos.z);
+            if (d < bestD) { bestD = d; best = n; }
+          }
+          if (best) {
+            this.witnessCaller = best;
+            this.witnessProgress = 0;
+            best.state = 'calling';
+            this.say(best, 'Calling 911 right now!');
+            AudioSys.play('phone', best.rig.root.position);
+          }
+        }
+      },
+
+      addHeat(stars = 1, scene) {
+        this.wantedStars = clamp(this.wantedStars + stars, 0, 5);
+        this.evadeTimer = CFG.EVADE_TIME;
+        if (this.wantedStars >= 2 && scene) {
+          VehicleSys.spawnPoliceCruiser(scene, PlayerSys);
+        }
+        HudSys.toast('WANTED LEVEL: ' + '★'.repeat(this.wantedStars), '#ff3b5c');
+      },
+
+      clearHeat() {
+        this.wantedStars = 0;
+        this.evadeTimer = 0;
+        if (this.witnessCaller) {
+          this.witnessCaller.state = 'roam';
+          this.witnessCaller = null;
+        }
+        for (const n of this.npcs) {
+          if (n.role === 'Officer' && n.state === 'hostile') n.state = 'roam';
+        }
+        for (const v of VehicleSys.vehicles) {
+          if (v.isCopCar && v.isTraffic) v.sirenOn = false;
+        }
+      },
+
+      damageNpc(scene, npc, dmg, source = 'player') {
+        if (npc.hp <= 0) return;
+        npc.hp -= dmg;
+        if (npc === this.witnessCaller) {
+          this.witnessCaller = null;
+          this.witnessProgress = 0;
+        }
+        if (npc.hp <= 0) {
+          npc.hp = 0;
+          npc.state = 'down';
+          npc.respawnTimer = 28;
+          npc.isCrew = false;
+          if (npc.cash > 0) {
+            CombatSys.spawnPickup(scene, 'cash', npc.x, npc.z, npc.cash);
+            npc.cash = 0;
+          }
+          if (source === 'player') {
+            this.reportCrime({ x: npc.x, z: npc.z }, npc.role === 'Officer' ? 2 : 1);
+          }
+        } else if (source === 'player') {
+          if (npc.role === 'Officer' || npc.personality === 'Bold' || npc.role === 'Street Crew') {
+            npc.state = 'hostile';
+            this.say(npc, npc.role === 'Officer' ? 'Stop right there!' : 'You asked for it!');
+          } else {
+            npc.state = 'flee';
+            this.say(npc, 'Help! Somebody stop them!');
+          }
+          this.reportCrime({ x: npc.x, z: npc.z }, npc.role === 'Officer' ? 2 : 1);
+        }
+      },
+
+      update(dt, scene, player) {
+        this.yukaMgr.update(dt);
+
+        // Witness 911 Call Timer
+        if (this.witnessCaller) {
+          const w = this.witnessCaller;
+          if (w.hp <= 0 || w.state !== 'calling' || dist2D(w.x, w.z, player.x, player.z) > 48) {
+            if (w.hp > 0 && w.state === 'calling') w.state = 'roam';
+            this.witnessCaller = null;
+            this.witnessProgress = 0;
+          } else {
+            this.witnessProgress += dt / CFG.WITNESS_TIME;
+            if (this.witnessProgress >= 1) {
+              this.witnessCaller = null;
+              this.witnessProgress = 0;
+              w.state = 'flee';
+              this.addHeat(1, scene);
+            }
+          }
+        }
+
+        // Wanted Evasion Countdown
+        if (this.wantedStars > 0) {
+          let spotted = false;
+          for (const n of this.npcs) {
+            if (n.hp > 0 && n.role === 'Officer' && dist2D(n.x, n.z, player.x, player.z) < 34) spotted = true;
+          }
+          for (const v of VehicleSys.vehicles) {
+            if (v.isCopCar && v.driverNpc && v.driverNpc.hp > 0 && dist2D(v.x, v.z, player.x, player.z) < 40) spotted = true;
+          }
+          if (spotted) {
+            this.evadeTimer = CFG.EVADE_TIME;
+          } else {
+            this.evadeTimer -= dt;
+            if (this.evadeTimer <= 0) {
+              this.clearHeat();
+              HudSys.toast('Heat Lost! Area clear.', '#34d399');
+            }
+          }
+        }
+
+        // Update all Citizens
+        const crewList = this.npcs.filter(n => n.isCrew && n.hp > 0);
+        for (const n of this.npcs) {
+          if (n.speechTimer > 0) n.speechTimer -= dt;
+          if (n.shootCd > 0) n.shootCd -= dt;
+          if (n.punchCd > 0) n.punchCd -= dt;
+
+          if (n.hp <= 0) {
+            n.rig.animate(0, dt, 'down');
+            n.respawnTimer -= dt;
+            if (n.respawnTimer <= 0 && n.role !== 'Shopkeeper' && n.role !== 'Mechanic') {
+              n.hp = n.maxHp;
+              n.cash = 30 + Math.floor(Math.random() * 80);
+              n.state = 'roam';
+              n.x = n.homeX;
+              n.z = n.homeZ;
+              n.yukaAgent.position.set(n.homeX, 0, n.homeZ);
+            }
+            continue;
+          }
+
+          if (n.inVehicle) {
+            n.x = n.inVehicle.x;
+            n.z = n.inVehicle.z;
+            continue;
+          }
+
+          // Recruited Crew follows player (and hops into player's car!)
+          if (n.isCrew) {
+            if (player.vehicle) {
+              n.rig.root.setEnabled(false);
+              n.x = player.vehicle.x;
+              n.z = player.vehicle.z;
+              continue;
+            } else {
+              n.rig.root.setEnabled(true);
+            }
+            // Check if a hostile NPC is attacking player
+            const threat = this.npcs.find(other => other.hp > 0 && other.state === 'hostile' && dist2D(other.x, other.z, player.x, player.z) < 22);
+            if (threat) {
+              this._pursueAndFight(scene, n, threat, dt, true);
+              continue;
+            }
+            // Follow player smoothly
+            const idx = crewList.indexOf(n);
+            const ang = player.rotY + Math.PI + (idx - 1) * 0.85;
+            const tx = player.x + Math.sin(ang) * 2.6;
+            const tz = player.z + Math.cos(ang) * 2.6;
+            this._steerToward(n, tx, tz, dist2D(n.x, n.z, tx, tz) > 5 ? 6.2 : 3.4, dt, 1.4);
+            continue;
+          }
+
+          // Officer aggro check if wanted
+          if (n.role === 'Officer' && this.wantedStars > 0 && dist2D(n.x, n.z, player.x, player.z) < 38) {
+            n.state = 'hostile';
+          }
+
+          // State Execution
+          let pose = 'normal';
+          let moveSpd = 0;
+
+          if (n.state === 'calling') {
+            pose = 'phone';
+            n.rotY = Math.atan2(player.x - n.x, player.z - n.z);
+          } else if (n.state === 'surrender') {
+            pose = 'handsup';
+            n.surrenderTimer -= dt;
+            if (n.surrenderTimer <= 0) n.state = 'flee';
+          } else if (n.state === 'stationed') {
+            n.rotY = Math.atan2(player.x - n.x, player.z - n.z);
+          } else if (n.state === 'flee') {
+            const dx = n.x - player.x, dz = n.z - player.z;
+            const len = Math.hypot(dx, dz) || 1;
+            const tx = n.x + (dx / len) * 14, tz = n.z + (dz / len) * 14;
+            moveSpd = 5.8;
+            this._steerToward(n, tx, tz, moveSpd, dt, 0.5);
+            if (len > 48) n.state = 'roam';
+          } else if (n.state === 'hostile') {
+            this._pursueAndFight(scene, n, player, dt, false);
+            continue;
+          } else {
+            // Yuka Wander along city blocks / sidewalks
+            const col = CitySys.resolveCircle(n.yukaAgent.position.x, n.yukaAgent.position.z, 0.45);
+            n.x = col.x;
+            n.z = col.z;
+            n.yukaAgent.position.set(col.x, 0, col.z);
+            const vel = n.yukaAgent.velocity;
+            moveSpd = Math.hypot(vel.x, vel.z);
+            if (moveSpd > 0.25) n.rotY = Math.atan2(vel.x, vel.z);
+          }
+
+          n.rig.root.position.set(n.x, 0.1, n.z);
+          n.rig.root.rotation.y = n.rotY;
+          n.rig.animate(moveSpd, dt, pose);
+        }
+      },
+
+      _steerToward(n, tx, tz, speed, dt, stopDist) {
+        const dx = tx - n.x, dz = tz - n.z;
+        const d = Math.hypot(dx, dz);
+        let spd = 0;
+        if (d > stopDist) {
+          spd = speed;
+          const col = CitySys.resolveCircle(n.x + (dx / d) * spd * dt, n.z + (dz / d) * spd * dt, 0.45);
+          n.x = col.x;
+          n.z = col.z;
+          n.yukaAgent.position.set(col.x, 0, col.z);
+          n.rotY = Math.atan2(dx, dz);
+        }
+        n.rig.root.position.set(n.x, 0.1, n.z);
+        n.rig.root.rotation.y = n.rotY;
+        n.rig.animate(spd, dt, 'normal');
+      },
+
+      _pursueAndFight(scene, attacker, target, dt, isAlly) {
+        const dx = target.x - attacker.x, dz = target.z - attacker.z;
+        const d = Math.hypot(dx, dz) || 1;
+        attacker.rotY = Math.atan2(dx, dz);
+        let pose = 'normal';
+        let spd = 0;
+
+        if (attacker.hasGun && d < 22 && d > 4.5) {
+          pose = 'aim';
+          if (attacker.shootCd <= 0) {
+            attacker.shootCd = 0.85 + Math.random() * 0.45;
+            const aimDir = new BABYLON.Vector3(dx / d, (Math.random() - 0.5) * 0.08, dz / d).normalize();
+            CombatSys.fireBullet(scene, new BABYLON.Vector3(attacker.x, 1.35, attacker.z), aimDir, isAlly ? 'ally' : 'enemy');
+          }
+        } else if (d > 1.7) {
+          spd = 6.1;
+          const col = CitySys.resolveCircle(attacker.x + (dx / d) * spd * dt, attacker.z + (dz / d) * spd * dt, 0.45);
+          attacker.x = col.x;
+          attacker.z = col.z;
+          attacker.yukaAgent.position.set(col.x, 0, col.z);
+        } else {
+          pose = 'punch';
+          if (attacker.punchCd <= 0) {
+            attacker.punchCd = 0.9;
+            AudioSys.play('punch', attacker.rig.root.position);
+            if (target === PlayerSys) PlayerSys.takeDamage(9);
+            else this.damageNpc(scene, target, 18, 'ally');
+          }
+        }
+        attacker.rig.root.position.set(attacker.x, 0.1, attacker.z);
+        attacker.rig.root.rotation.y = attacker.rotY;
+        attacker.rig.animate(spd, dt, pose);
+      }
+    };
+
+    // =========================================================================
+    // 8. COMBAT, WEAPONS, PICKUPS & INTERACTION MODAL
+    // =========================================================================
+    const CombatSys = {
+      pickups: [],
+
+      spawnPickup(scene, kind, x, z, amount = 40) {
+        const m = BABYLON.MeshBuilder.CreateBox('pk_' + kind, { width: 0.55, height: 0.35, depth: 0.45 }, scene);
+        m.position.set(x, 0.5, z);
+        const mat = new BABYLON.StandardMaterial('pkMat', scene);
+        const col = kind === 'cash' ? [0.2, 0.9, 0.45] : [0.2, 0.75, 0.98];
+        mat.diffuseColor = new BABYLON.Color3(col[0], col[1], col[2]);
+        mat.emissiveColor = new BABYLON.Color3(col[0] * 0.5, col[1] * 0.5, col[2] * 0.5);
+        m.material = mat;
+        this.pickups.push({ mesh: m, kind, amount, x, z, life: 40 });
+      },
+
+      detonateBarrel(scene, b) {
+        if (!b.alive) return;
+        b.alive = false;
+        const pos = b.mesh.position.clone();
+        b.mesh.setEnabled(false);
+        b.respTimer = 30;
+        CitySys.explodeAt(scene, pos, 11);
+
+        // Damage NPCs & Player in blast radius
+        for (const n of NpcSys.npcs) {
+          if (n.hp <= 0) continue;
+          const d = dist2D(pos.x, pos.z, n.x, n.z);
+          if (d < 8.5) NpcSys.damageNpc(scene, n, (1 - d / 8.5) * 110, 'player');
+        }
+        const dp = dist2D(pos.x, pos.z, PlayerSys.x, PlayerSys.z);
+        if (dp < 7) PlayerSys.takeDamage((1 - dp / 7) * 45);
+        NpcSys.reportCrime({ x: pos.x, z: pos.z }, 1);
+      },
+
+      fireBullet(scene, origin, dir, owner) {
+        AudioSys.play('shot', origin);
+        const wallDist = CitySys.raycastBuildings(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, 65);
+        let bestDist = wallDist;
+        let hitNpc = null;
+        let hitPlayer = false;
+        let hitBarrel = null;
+
+        // Check NPCs
+        for (const n of NpcSys.npcs) {
+          if (n.hp <= 0 || n.inVehicle) continue;
+          if (owner === 'ally' && n.isCrew) continue;
+          const ocX = n.x - origin.x, ocZ = n.z - origin.z;
+          const proj = ocX * dir.x + ocZ * dir.z;
+          if (proj > 0.3 && proj < bestDist) {
+            const perp = Math.hypot(ocX - dir.x * proj, ocZ - dir.z * proj);
+            if (perp < 0.55) { bestDist = proj; hitNpc = n; }
+          }
+        }
+        // Check Player
+        if (owner === 'enemy' && !PlayerSys.vehicle) {
+          const ocX = PlayerSys.x - origin.x, ocZ = PlayerSys.z - origin.z;
+          const proj = ocX * dir.x + ocZ * dir.z;
+          if (proj > 0.3 && proj < bestDist) {
+            const perp = Math.hypot(ocX - dir.x * proj, ocZ - dir.z * proj);
+            if (perp < 0.55) { bestDist = proj; hitNpc = null; hitPlayer = true; }
+          }
+        }
+        // Check Barrels
+        for (const b of CitySys.barrels) {
+          if (!b.alive) continue;
+          const ocX = b.mesh.position.x - origin.x, ocZ = b.mesh.position.z - origin.z;
+          const proj = ocX * dir.x + ocZ * dir.z;
+          if (proj > 0.3 && proj < bestDist) {
+            const perp = Math.hypot(ocX - dir.x * proj, ocZ - dir.z * proj);
+            if (perp < 0.7) { bestDist = proj; hitNpc = null; hitPlayer = false; hitBarrel = b; }
+          }
+        }
+
+        // Visual Tracer Line
+        const end = origin.add(dir.scale(bestDist));
+        const tracer = BABYLON.MeshBuilder.CreateLines('tr', { points: [origin, end] }, scene);
+        tracer.color = owner === 'enemy' ? new BABYLON.Color3(1, 0.35, 0.35) : new BABYLON.Color3(1, 0.9, 0.45);
+        setTimeout(() => tracer.dispose(), 55);
+
+        if (hitBarrel) this.detonateBarrel(scene, hitBarrel);
+        else if (hitNpc) NpcSys.damageNpc(scene, hitNpc, owner === 'player' ? 42 : 28, owner === 'player' ? 'player' : 'ally');
+        else if (hitPlayer) PlayerSys.takeDamage(12);
+      },
+
+      update(dt, scene, player) {
+        for (let i = this.pickups.length - 1; i >= 0; i--) {
+          const p = this.pickups[i];
+          p.mesh.rotation.y += dt * 2.5;
+          p.life -= dt;
+          if (dist2D(p.x, p.z, player.x, player.z) < 2.1) {
+            if (p.kind === 'cash') {
+              player.cash += p.amount;
+              HudSys.toast('Picked up $' + p.amount, '#34d399');
+            } else {
+              player.hp = Math.min(100, player.hp + p.amount);
+            }
+            AudioSys.play('cash', p.mesh.position);
+            p.mesh.dispose();
+            this.pickups.splice(i, 1);
+            continue;
+          }
+          if (p.life <= 0) {
+            p.mesh.dispose();
+            this.pickups.splice(i, 1);
+          }
+        }
+        for (const b of CitySys.barrels) {
+          if (!b.alive) {
+            b.respTimer -= dt;
+            if (b.respTimer <= 0) {
+              b.alive = true;
+              b.mesh.position.copyFrom(b.home);
+              b.mesh.setEnabled(true);
+            }
+          }
+        }
+      }
+    };
+
+    // =========================================================================
+    // 9. PLAYER CONTROLLER, MISSIONS & HUD
+    // =========================================================================
+    const PlayerSys = {
+      x: -16, y: 0.1, z: -41,
+      rotY: Math.PI / 2,
+      hp: 100,
+      armor: 40,
+      cash: 250,
+      weapon: 1,       // 1 = Fists, 2 = Pistol
+      ammo: 24,
+      attackCd: 0,
+      poseTimer: 0,
+      poseName: 'normal',
+      vehicle: null,
+      rig: null,
+      taxiFare: null,
+      streetJob: null,
+
+      init(scene) {
+        const saved = localStorage.getItem('metro_grid_save');
+        if (saved) {
+          try {
+            const d = JSON.parse(saved);
+            if (typeof d.cash === 'number') this.cash = d.cash;
+            if (typeof d.ammo === 'number') this.ammo = d.ammo;
+          } catch (_) {}
+        }
+        this.rig = createHumanRig(scene, {
+          skin: [0.85, 0.65, 0.50],
+          shirt: [0.14, 0.80, 0.75],
+          pants: [0.12, 0.15, 0.22],
+          hair: [0.10, 0.10, 0.12]
+        });
+        this.rig.root.position.set(this.x, this.y, this.z);
+      },
+
+      save() {
+        localStorage.setItem('metro_grid_save', JSON.stringify({ cash: this.cash, ammo: this.ammo }));
+      },
+
+      takeDamage(dmg) {
+        if (this.armor > 0) {
+          const absorbed = Math.min(this.armor, dmg * 0.65);
+          this.armor -= absorbed;
+          dmg -= absorbed;
+        }
+        this.hp = Math.max(0, this.hp - dmg);
+        if (this.hp <= 0) {
+          // Hospital Respawn outside Safehouse
+          this.hp = 100;
+          this.cash = Math.max(0, this.cash - 50);
+          if (this.vehicle) this.exitVehicle();
+          this.x = -22; this.z = -41;
+          NpcSys.clearHeat();
+          HudSys.toast('Wasted! Discharged near Safehouse (-$50 medical)', '#ff3b5c');
+        }
+      },
+
+      toggleVehicle(scene) {
+        if (this.vehicle) {
+          this.exitVehicle();
+          return;
+        }
+        let best = null, bestD = 4.2;
+        for (const v of VehicleSys.vehicles) {
+          const d = dist2D(this.x, this.z, v.x, v.z);
+          if (d < bestD) { bestD = d; best = v; }
+        }
+        if (!best) return;
+
+        // Carjack NPC driver if occupied!
+        if (best.driverNpc) {
+          const victim = best.driverNpc;
+          NpcSys.exitVehicle(victim, best);
+          NpcSys.say(victim, 'Hey! That is my ride!');
+          if (victim.personality === 'Bold' || victim.role === 'Officer' || victim.role === 'Street Crew') {
+            victim.state = 'hostile';
+          }
+          NpcSys.reportCrime({ x: best.x, z: best.z }, best.isCopCar ? 2 : 1);
+        }
+        best.isTraffic = false;
+        best.occupantPlayer = true;
+        this.vehicle = best;
+        this.rig.root.setEnabled(false);
+        AudioSys.resumeRadioIfDriving();
+        HudSys.toast('Entered ' + best.def.name + (best.def.taxi ? ' — Press [T] for Taxi Fare!' : ''), '#2ee6d6');
+      },
+
+      exitVehicle() {
+        const v = this.vehicle;
+        if (!v) return;
+        v.occupantPlayer = false;
+        this.vehicle = null;
+        this.x = v.x - Math.cos(v.rotY) * 2.2;
+        this.z = v.z + Math.sin(v.rotY) * 2.2;
+        const col = CitySys.resolveCircle(this.x, this.z, 0.45);
+        this.x = col.x;
+        this.z = col.z;
+        this.rig.root.setEnabled(true);
+        AudioSys.stopRadio();
+        if (AudioSys.ready) {
+          AudioSys.loops.engine.volume(0);
+          AudioSys.loops.skid.volume(0);
+        }
+      },
+
+      attack(scene, camDir) {
+        if (this.vehicle || this.attackCd > 0) return;
+        if (this.weapon === 2 && this.ammo > 0) {
+          this.ammo--;
+          this.attackCd = 0.25;
+          this.poseName = 'aim';
+          this.poseTimer = 0.4;
+          const aim = new BABYLON.Vector3(camDir.x, camDir.y, camDir.z).normalize();
+          this.rotY = Math.atan2(aim.x, aim.z);
+          CombatSys.fireBullet(scene, new BABYLON.Vector3(this.x, 1.38, this.z), aim, 'player');
+          NpcSys.reportCrime({ x: this.x, z: this.z }, 1);
+        } else {
+          // Melee strike
+          this.attackCd = 0.36;
+          this.poseName = 'punch';
+          this.poseTimer = 0.28;
+          AudioSys.play('punch', this.rig.root.position);
+          for (const n of NpcSys.npcs) {
+            if (n.hp <= 0 || n.inVehicle || n.isCrew) continue;
+            if (dist2D(this.x + Math.sin(this.rotY) * 1.1, this.z + Math.cos(this.rotY) * 1.1, n.x, n.z) < 1.8) {
+              NpcSys.damageNpc(scene, n, 26, 'player');
+              break;
+            }
+          }
+        }
+      },
+
+      update(dt, scene, input, camAlpha) {
+        if (this.attackCd > 0) this.attackCd -= dt;
+        if (this.poseTimer > 0) this.poseTimer -= dt;
+        else this.poseName = this.weapon === 2 ? 'aim' : 'normal';
+
+        // Taxi / Street Job Waypoint Arrival Check
+        const activeJob = this.taxiFare || this.streetJob;
+        if (activeJob && dist2D(this.x, this.z, activeJob.x, activeJob.z) < 6.5) {
+          this.cash += activeJob.reward;
+          this.save();
+          AudioSys.play('cash', this.rig.root.position);
+          HudSys.toast(activeJob.title + ' Complete! +$' + activeJob.reward, '#34d399');
+          if (this.taxiFare) this.taxiFare = null;
+          else this.streetJob = null;
+        }
+
+        if (this.vehicle) {
+          this.x = this.vehicle.x;
+          this.y = this.vehicle.y;
+          this.z = this.vehicle.z;
+          this.rotY = this.vehicle.rotY;
+          return;
+        }
+
+        // On-foot Movement relative to Camera yaw
+        const fwdX = -Math.cos(camAlpha), fwdZ = -Math.sin(camAlpha);
+        const rgtX = fwdZ, rgtZ = -fwdX;
+        let mx = 0, mz = 0;
+        if (input.w) { mx += fwdX; mz += fwdZ; }
+        if (input.s) { mx -= fwdX; mz -= fwdZ; }
+        if (input.d) { mx += rgtX; mz += rgtZ; }
+        if (input.a) { mx -= rgtX; mz -= rgtZ; }
+
+        const mLen = Math.hypot(mx, mz);
+        let spd = 0;
+        if (mLen > 0.01) {
+          mx /= mLen; mz /= mLen;
+          spd = input.shift ? 8.6 : 4.8;
+          const col = CitySys.resolveCircle(this.x + mx * spd * dt, this.z + mz * spd * dt, 0.45);
+          this.x = col.x;
+          this.z = col.z;
+          this.rotY = Math.atan2(mx, mz);
+        }
+
+        this.y = 0.1 + CitySys.getRampHeight(this.x, this.z);
+        this.rig.root.position.set(this.x, this.y, this.z);
+        this.rig.root.rotation.y = this.rotY;
+        this.rig.animate(spd, dt, this.poseName);
+      }
+    };
+
+    // =========================================================================
+    // 10. HUD, ROTATING RADAR & UNIVERSAL INTERACTION MENU
+    // =========================================================================
+    const HudSys = {
+      modalOpen: false,
+      currentNpc: null,
+      currentZone: null,
+      radarCtx: document.getElementById('radarCanvas').getContext('2d'),
+      speechPool: [],
+
+      toast(msg, color = '#2ee6d6') {
+        const box = document.getElementById('toastBox');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.style.borderLeftColor = color;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 3400);
+      },
+
+      openNpcModal(npc) {
+        this.modalOpen = true;
+        this.currentNpc = npc;
+        this.currentZone = null;
+        if (document.pointerLockElement) document.exitPointerLock();
+
+        const modal = document.getElementById('interactModal');
+        modal.style.display = 'block';
+        document.getElementById('npcNameTitle').textContent = npc.name;
+        const relLabel = npc.isCrew ? 'CREW ALLY' : (npc.disposition >= 30 ? 'Friendly' : npc.disposition <= -20 ? 'Hostile' : 'Neutral');
+        document.getElementById('interactMeta').textContent = `${npc.role} · ${npc.personality} · ${relLabel} · Wallet ~$${npc.cash}`;
+        document.getElementById('interactQuote').textContent = '"' + (npc.speech || 'What can I do for you in Metro Grid?') + '"';
+
+        const grid = document.getElementById('interactGrid');
+        grid.innerHTML = '';
+        const acts = [
+          { key: '1', label: '1. Talk / Chat', sub: 'Ask about city & build trust', fn: () => this._actTalk(npc) },
+          { key: '2', label: '2. Gift Cash ($25)', sub: '+Disposition toward ally', fn: () => this._actGift(npc) },
+          { key: '3', label: npc.isCrew ? '3. Dismiss Crew' : '3. Recruit to Crew', sub: npc.isCrew ? 'Stop following' : 'Requires Friendly or $75', fn: () => this._actRecruit(npc) },
+          { key: '4', label: '4. Buy Street Tip ($50)', sub: 'Marks $220 Stash Job on radar', fn: () => this._actTip(npc) },
+          { key: '5', label: '5. Intimidate / Extort', sub: 'Demand cash (Witness risk!)', cls: 'danger', fn: () => this._actExtort(npc) },
+          { key: '6', label: '6. Strike / Brawl', sub: 'Start melee fight', cls: 'danger', fn: () => { this.closeModal(); PlayerSys.attack(Game.scene, Game.camForward()); } }
+        ];
+        acts.forEach(a => {
+          const btn = document.createElement('button');
+          btn.className = 'actBtn ' + (a.cls || '');
+          btn.innerHTML = `${a.label}<span>${a.sub}</span>`;
+          btn.onclick = a.fn;
+          grid.appendChild(btn);
+        });
+      },
+
+      openZoneModal(zone) {
+        this.modalOpen = true;
+        this.currentZone = zone;
+        this.currentNpc = null;
+        if (document.pointerLockElement) document.exitPointerLock();
+
+        document.getElementById('interactModal').style.display = 'block';
+        document.getElementById('npcNameTitle').textContent = zone.name;
+        document.getElementById('interactMeta').textContent = 'City Service · Cash: $' + PlayerSys.cash;
+        document.getElementById('interactQuote').textContent = 'Choose a service below or press [1]-[4].';
+        const grid = document.getElementById('interactGrid');
+        grid.innerHTML = '';
+
+        let items = [];
+        if (zone.id === 'safehouse') {
+          items = [
+            { label: '1. Rest & Save (Free)', sub: 'Full HP + Advance 6h + Clear 1★', fn: () => { PlayerSys.hp = 100; CitySys.timeOfDay = (CitySys.timeOfDay + 6) % 24; if (NpcSys.wantedStars <= 1) NpcSys.clearHeat(); PlayerSys.save(); this.toast('Rested & saved at Safehouse!'); this.closeModal(); } },
+            { label: '2. Armor Stash ($50)', sub: '+50 Armor', fn: () => this._buy(50, () => { PlayerSys.armor = Math.min(100, PlayerSys.armor + 50); }) }
+          ];
+        } else if (zone.id === 'gear_shop') {
+          items = [
+            { label: '1. Medkit ($40)', sub: 'Restore +60 HP', fn: () => this._buy(40, () => { PlayerSys.hp = Math.min(100, PlayerSys.hp + 60); }) },
+            { label: '2. Kevlar Vest ($80)', sub: 'Full 100 Armor', fn: () => this._buy(80, () => { PlayerSys.armor = 100; }) },
+            { label: '3. Pistol & 24 Ammo ($120)', sub: 'Unlock/Refill [2] Pistol', fn: () => this._buy(120, () => { PlayerSys.ammo += 24; PlayerSys.weapon = 2; }) },
+            { label: '4. Ammo Pack ($45)', sub: '+16 Pistol Rounds', fn: () => this._buy(45, () => { PlayerSys.ammo += 16; }) }
+          ];
+        } else if (zone.id === 'cloth_shop') {
+          items = [
+            { label: '1. Disguise Outfit ($60)', sub: 'New jacket color + CLEARS WANTED!', fn: () => this._buy(60, () => {
+              const col = OUTFIT_COLORS[Math.floor(Math.random() * OUTFIT_COLORS.length)];
+              PlayerSys.rig.shirtM.diffuseColor.set(col[0], col[1], col[2]);
+              NpcSys.clearHeat();
+              this.toast('New Disguise! Witnesses lost your description.', '#f472b6');
+            }) }
+          ];
+        } else if (zone.id === 'garage') {
+          items = [
+            { label: '1. Repair & Respray ($75)', sub: 'Repairs car + CLEARS WANTED!', fn: () => {
+              if (!PlayerSys.vehicle) { this.toast('Bring a vehicle onto the Garage pad!', '#fbbf24'); return; }
+              this._buy(75, () => { VehicleSys.respray(PlayerSys.vehicle); NpcSys.clearHeat(); this.toast('Fresh paint! Police lost your plates.', '#ff6b35'); });
+            } }
+          ];
+        }
+        items.forEach(it => {
+          const btn = document.createElement('button');
+          btn.className = 'actBtn';
+          btn.innerHTML = `${it.label}<span>${it.sub}</span>`;
+          btn.onclick = it.fn;
+          grid.appendChild(btn);
+        });
+      },
+
+      _buy(cost, onOk) {
+        if (PlayerSys.cash < cost) {
+          this.toast('Not enough cash! Need $' + cost, '#ff3b5c');
+          return;
+        }
+        PlayerSys.cash -= cost;
+        onOk();
+        PlayerSys.save();
+        AudioSys.play('cash');
+        this.closeModal();
+      },
+
+      _actTalk(npc) {
+        AudioSys.play('ui');
+        npc.disposition += 12;
+        const lines = [
+          'The Neon Strip gets wild after midnight—watch the alleys.',
+          'Heard someone stashed quick cash over by the Docks.',
+          'Turbo Garage can wipe police plates if you bring $75.',
+          'Nice weather for driving fast, just watch out for patrol cars!',
+          'Moda Disguise swaps your look so witnesses forget your face.'
+        ];
+        const q = lines[Math.floor(Math.random() * lines.length)];
+        NpcSys.say(npc, q);
+        document.getElementById('interactQuote').textContent = '"' + q + '"';
+      },
+
+      _actGift(npc) {
+        if (PlayerSys.cash < 25) { this.toast('Need $25 to gift!', '#ff3b5c'); return; }
+        PlayerSys.cash -= 25;
+        npc.cash += 25;
+        npc.disposition += 35;
+        AudioSys.play('cash');
+        NpcSys.say(npc, 'Whoa, thanks! You are alright.');
+        this.openNpcModal(npc);
+      },
+
+      _actRecruit(npc) {
+        if (npc.isCrew) {
+          npc.isCrew = false;
+          npc.state = 'roam';
+          NpcSys.say(npc, 'Catch you later, boss.');
+          this.closeModal();
+          return;
+        }
+        if (npc.role === 'Officer') { this.toast('Police officers cannot be recruited!', '#ff3b5c'); return; }
+        const crewCount = NpcSys.npcs.filter(n => n.isCrew && n.hp > 0).length;
+        if (crewCount >= CFG.MAX_CREW) { this.toast('Crew is full (Max 3)!', '#fbbf24'); return; }
+        if (npc.disposition < 30) {
+          if (PlayerSys.cash < 75) { this.toast('Need Friendly status OR $75 hire fee!', '#fbbf24'); return; }
+          PlayerSys.cash -= 75;
+        }
+        npc.isCrew = true;
+        npc.hasGun = true;
+        npc.disposition = 80;
+        AudioSys.play('cash');
+        NpcSys.say(npc, 'I got your back! Lead the way.');
+        this.toast(npc.name + ' joined your Crew!', '#2ee6d6');
+        this.closeModal();
+      },
+
+      _actTip(npc) {
+        if (PlayerSys.cash < 50) { this.toast('Need $50 for a street job tip!', '#ff3b5c'); return; }
+        PlayerSys.cash -= 50;
+        const targets = [
+          { x: 112, z: -102, title: 'Docks Contraband Stash', reward: 220 },
+          { x: -115, z: 108, title: 'Uptown Briefcase Drop', reward: 240 },
+          { x: 108, z: 112, title: 'Neon Alley Courier', reward: 210 }
+        ];
+        const job = targets[Math.floor(Math.random() * targets.length)];
+        PlayerSys.streetJob = job;
+        AudioSys.play('cash');
+        NpcSys.say(npc, 'Check your radar—marked the drop!');
+        this.toast('New Job: ' + job.title + ' ($' + job.reward + ')', '#fbbf24');
+        this.closeModal();
+      },
+
+      _actExtort(npc) {
+        this.closeModal();
+        if (npc.personality === 'Timid' || npc.personality === 'Friendly') {
+          npc.state = 'surrender';
+          npc.surrenderTimer = 5;
+          const loot = Math.min(npc.cash, 35 + Math.floor(Math.random() * 65));
+          npc.cash -= loot;
+          PlayerSys.cash += loot;
+          AudioSys.play('cash');
+          NpcSys.say(npc, 'Take it! Just let me go!');
+          this.toast('Extorted $' + loot, '#fbbf24');
+          NpcSys.reportCrime({ x: npc.x, z: npc.z }, 1);
+        } else {
+          npc.state = 'hostile';
+          NpcSys.say(npc, 'Wrong person to threaten!');
+          NpcSys.reportCrime({ x: npc.x, z: npc.z }, 1);
+        }
+      },
+
+      closeModal() {
+        this.modalOpen = false;
+        this.currentNpc = null;
+        this.currentZone = null;
+        document.getElementById('interactModal').style.display = 'none';
+      },
+
+      update(scene, camera, player) {
+        // Basic HUD Stats
+        document.getElementById('cashTxt').textContent = '$' + player.cash;
+        document.getElementById('hpFill').style.width = player.hp + '%';
+        document.getElementById('armorFill').style.width = player.armor + '%';
+
+        const h = Math.floor(CitySys.timeOfDay);
+        const m = Math.floor((CitySys.timeOfDay - h) * 60);
+        document.getElementById('timeTxt').textContent = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + (CitySys.isRaining ? ' 🌧' : '');
+        document.getElementById('districtTxt').textContent = CitySys.getDistrictName(player.x, player.z);
+        const crewCount = NpcSys.npcs.filter(n => n.isCrew && n.hp > 0).length;
+        document.getElementById('crewTxt').textContent = `Crew: ${crewCount}/${CFG.MAX_CREW}`;
+
+        // Wanted Stars
+        const starsEl = document.getElementById('wantedStars');
+        let html = '';
+        for (let i = 1; i <= 5; i++) html += `<span class="${i <= NpcSys.wantedStars ? 'lit' : ''}">★</span>`;
+        starsEl.innerHTML = html;
+        starsEl.classList.toggle('evading', NpcSys.wantedStars > 0 && NpcSys.evadeTimer < CFG.EVADE_TIME - 0.5);
+
+        // Witness 911 Alert
+        const wb = document.getElementById('witnessBanner');
+        if (NpcSys.witnessCaller) {
+          wb.style.display = 'block';
+          document.getElementById('witnessFill').style.width = Math.min(100, NpcSys.witnessProgress * 100) + '%';
+        } else {
+          wb.style.display = 'none';
+        }
+
+        // Vehicle / Weapon HUD
+        const vHud = document.getElementById('vehicleHud');
+        if (player.vehicle) {
+          vHud.style.display = 'block';
+          document.getElementById('vehName').textContent = player.vehicle.def.name.toUpperCase();
+          document.getElementById('speedNum').textContent = Math.round(Math.abs(player.vehicle.speed) * 4.2);
+          document.getElementById('radioTag').textContent = `[R] Radio: ${CFG.RADIO_NAMES[AudioSys.radioIdx]} · [Q] Siren`;
+        } else {
+          vHud.style.display = 'none';
+        }
+        document.getElementById('weaponTag').textContent = player.weapon === 2 ? `PISTOL · Ammo: ${player.ammo}` : 'FISTS · Ammo: ∞';
+
+        // Job Banner
+        const activeJob = player.taxiFare || player.streetJob;
+        document.getElementById('jobTag').textContent = activeJob ? 'ACTIVE JOB' : 'FREE ROAM';
+        document.getElementById('jobText').textContent = activeJob
+          ? `Go to gold marker: ${activeJob.title} ($${activeJob.reward}) — ${Math.round(dist2D(player.x, player.z, activeJob.x, activeJob.z))}m`
+          : 'Press [E] near any citizen to talk/recruit/extort, or visit Safehouse/Neon Shops.';
+
+        // Context Prompt
+        const promptEl = document.getElementById('promptPill');
+        const nearZone = CitySys.zones.find(z => dist2D(player.x, player.z, z.x, z.z) <= z.radius);
+        let nearNpc = null, nearNpcD = 4.2;
+        if (!player.vehicle) {
+          for (const n of NpcSys.npcs) {
+            if (n.hp <= 0 || n.inVehicle) continue;
+            const d = dist2D(player.x, player.z, n.x, n.z);
+            if (d < nearNpcD) { nearNpcD = d; nearNpc = n; }
+          }
+        }
+        let nearCar = null, nearCarD = 4.2;
+        if (!player.vehicle) {
+          for (const v of VehicleSys.vehicles) {
+            const d = dist2D(player.x, player.z, v.x, v.z);
+            if (d < nearCarD) { nearCarD = d; nearCar = v; }
+          }
+        }
+
+        if (nearZone) {
+          promptEl.style.display = 'block';
+          promptEl.textContent = nearZone.label;
+        } else if (nearNpc) {
+          promptEl.style.display = 'block';
+          promptEl.textContent = `[E] Interact with ${nearNpc.name} (${nearNpc.role})`;
+        } else if (nearCar) {
+          promptEl.style.display = 'block';
+          promptEl.textContent = `[F] ${nearCar.driverNpc ? 'Carjack' : 'Drive'} ${nearCar.def.name}`;
+        } else {
+          promptEl.style.display = 'none';
+        }
+        this._nearZone = nearZone;
+        this._nearNpc = nearNpc;
+
+        // 3D -> 2D Speech Bubbles
+        const spLayer = document.getElementById('speechLayer');
+        spLayer.innerHTML = '';
+        const engine = scene.getEngine();
+        const vp = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
+        const transform = scene.getTransformMatrix();
+        for (const n of NpcSys.npcs) {
+          if (n.hp <= 0 || n.inVehicle || n.speechTimer <= 0) continue;
+          if (dist2D(n.x, n.z, player.x, player.z) > 26) continue;
+          const proj = BABYLON.Vector3.Project(new BABYLON.Vector3(n.x, 2.15, n.z), BABYLON.Matrix.Identity(), transform, vp);
+          if (proj.z >= 0 && proj.z <= 1) {
+            const div = document.createElement('div');
+            div.className = 'bubble';
+            div.style.left = proj.x + 'px';
+            div.style.top = proj.y + 'px';
+            div.innerHTML = `<span class="nameTag">${n.name}:</span>${n.speech}`;
+            spLayer.appendChild(div);
+          }
+        }
+
+        // Rotating Circular Minimap Radar
+        this._drawRadar(player, Game.camAlpha);
+      },
+
+      _drawRadar(player, camAlpha) {
+        const ctx = this.radarCtx;
+        const S = 188, C = S / 2, scale = 0.85;
+        ctx.clearRect(0, 0, S, S);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(C, C, C - 2, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#0c131d';
+        ctx.fillRect(0, 0, S, S);
+
+        ctx.save();
+        ctx.translate(C, C);
+        // Rotate radar with camera view
+        ctx.rotate(camAlpha + Math.PI / 2);
+
+        // Blocks
+        ctx.fillStyle = '#1e293b';
+        for (const bx of CitySys.blockCenters) {
+          for (const bz of CitySys.blockCenters) {
+            const rx = (bx - player.x) * scale, rz = -(bz - player.z) * scale;
+            const bs = CFG.BLOCK_SIZE * scale;
+            ctx.fillRect(rx - bs / 2, rz - bs / 2, bs, bs);
+          }
+        }
+
+        // Zones ($ / Safehouse / Garage)
+        for (const z of CitySys.zones) {
+          ctx.fillStyle = z.color;
+          ctx.beginPath();
+          ctx.arc((z.x - player.x) * scale, -(z.z - player.z) * scale, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Vehicles
+        for (const v of VehicleSys.vehicles) {
+          if (v === player.vehicle) continue;
+          ctx.fillStyle = v.isCopCar && v.sirenOn ? '#38bdf8' : '#64748b';
+          ctx.fillRect((v.x - player.x) * scale - 2, -(v.z - player.z) * scale - 2, 4, 4);
+        }
+
+        // NPCs
+        for (const n of NpcSys.npcs) {
+          if (n.hp <= 0 || n.inVehicle) continue;
+          ctx.fillStyle = n.isCrew ? '#2ee6d6' : (n.state === 'hostile' || n.role === 'Officer' ? '#ff3b5c' : '#e2e8f0');
+          ctx.beginPath();
+          ctx.arc((n.x - player.x) * scale, -(n.z - player.z) * scale, n.isCrew || n.state === 'hostile' ? 3 : 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Active Job Waypoint
+        const job = player.taxiFare || player.streetJob;
+        if (job) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc((job.x - player.x) * scale, -(job.z - player.z) * scale, 6 + Math.sin(performance.now() * 0.01) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Player Arrow (Always center pointing forward)
+        ctx.fillStyle = '#2ee6d6';
+        ctx.beginPath();
+        ctx.moveTo(C, C - 7);
+        ctx.lineTo(C + 5, C + 5);
+        ctx.lineTo(C - 5, C + 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    };
+
+    // =========================================================================
+    // 11. GAME ENGINE BOOTSTRAP & LOOP
+    // =========================================================================
+    const Game = {
+      engine: null,
+      scene: null,
+      camera: null,
+      camAlpha: -Math.PI / 2,
+      camBeta: 1.24,
+      camDist: 7.5,
+      firstPerson: false,
+      started: false,
+      input: { w: false, a: false, s: false, d: false, shift: false, space: false },
+      jobMarker: null,
+
+      camForward() {
+        return this.camera.getForwardRay().direction;
+      },
+
+      init() {
+        const canvas = document.getElementById('renderCanvas');
+        this.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true });
+        this.engine.setHardwareScalingLevel(Math.max(1, Math.min(window.devicePixelRatio, 1.5)));
+        this.scene = new BABYLON.Scene(this.engine);
+
+        this.camera = new BABYLON.ArcRotateCamera('cam', this.camAlpha, this.camBeta, this.camDist, new BABYLON.Vector3(0, 2, 0), this.scene);
+        this.camera.minZ = 0.25;
+        this.camera.maxZ = 700;
+
+        CitySys.build(this.scene);
+        PlayerSys.init(this.scene);
+        NpcSys.init(this.scene);
+        VehicleSys.init(this.scene);
+
+        // Glowing Mission Beacon
+        this.jobMarker = BABYLON.MeshBuilder.CreateCylinder('jobBeam', { height: 22, diameter: 2.2, tessellation: 16 }, this.scene);
+        const jm = new BABYLON.StandardMaterial('jm', this.scene);
+        jm.emissiveColor = new BABYLON.Color3(1, 0.78, 0.15);
+        jm.alpha = 0.42;
+        this.jobMarker.material = jm;
+        this.jobMarker.isVisible = false;
+
+        this._bindEvents(canvas);
+
+        this.engine.runRenderLoop(() => {
+          const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.05);
+          if (!this.started) {
+            // Scenic Orbit Preview behind Start Card
+            this.camAlpha += dt * 0.14;
+            this.camera.alpha = this.camAlpha;
+            this.camera.beta = 1.15;
+            this.camera.radius = 48;
+            this.camera.target.set(-10, 4, 10);
+            CitySys.updateAtmosphere(dt * 2);
+            this.scene.render();
+            return;
+          }
+
+          if (!HudSys.modalOpen) {
+            PlayerSys.update(dt, this.scene, this.input, this.camAlpha);
+            VehicleSys.update(dt, this.scene, PlayerSys, this.input);
+            NpcSys.update(dt, this.scene, PlayerSys);
+            CombatSys.update(dt, this.scene, PlayerSys);
+          }
+
+          CitySys.updateAtmosphere(dt, PlayerSys);
+
+          // Update Job Beacon
+          const job = PlayerSys.taxiFare || PlayerSys.streetJob;
+          if (job) {
+            this.jobMarker.isVisible = true;
+            this.jobMarker.position.set(job.x, 11, job.z);
+          } else {
+            this.jobMarker.isVisible = false;
+          }
+
+          // Smooth Camera Tracking + Building Clamping
+          const targetY = PlayerSys.vehicle ? PlayerSys.y + 1.45 : PlayerSys.y + 1.55;
+          if (this.firstPerson) {
+            this.camera.radius = 0.05;
+            this.camera.target.set(PlayerSys.x, targetY + 0.15, PlayerSys.z);
+            PlayerSys.rig.root.setEnabled(false);
+          } else {
+            if (!PlayerSys.vehicle) PlayerSys.rig.root.setEnabled(true);
+            const desiredDist = PlayerSys.vehicle ? 9.8 : 6.2;
+            this.camDist = lerp(this.camDist, desiredDist, dt * 6);
+            // Raycast camera backward so buildings don't block view
+            const dirX = Math.cos(this.camAlpha) * Math.sin(this.camBeta);
+            const dirY = Math.cos(this.camBeta);
+            const dirZ = Math.sin(this.camAlpha) * Math.sin(this.camBeta);
+            const safeDist = CitySys.raycastBuildings(PlayerSys.x, targetY, PlayerSys.z, dirX, dirY, dirZ, this.camDist);
+            this.camera.radius = Math.max(1.8, safeDist - 0.35);
+            this.camera.target.set(PlayerSys.x, targetY, PlayerSys.z);
+          }
+          this.camera.alpha = this.camAlpha;
+          this.camera.beta = this.camBeta;
+
+          if (AudioSys.ready) {
+            const fwd = this.camForward();
+            AudioSys.setListener(this.camera.position, fwd);
+          }
+
+          HudSys.update(this.scene, this.camera, PlayerSys);
+          this.scene.render();
+        });
+
+        window.addEventListener('resize', () => this.engine.resize());
+      },
+
+      _bindEvents(canvas) {
+        document.getElementById('playBtn').addEventListener('click', () => {
+          AudioSys.init();
+          document.getElementById('startScreen').style.display = 'none';
+          this.camAlpha = Math.PI;
+          this.camBeta = 1.24;
+          this.started = true;
+          canvas.requestPointerLock?.();
+        });
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => HudSys.closeModal());
+
+        canvas.addEventListener('mousedown', (e) => {
+          if (!this.started || HudSys.modalOpen) return;
+          AudioSys.init();
+          if (e.button === 0) {
+            if (!document.pointerLockElement) canvas.requestPointerLock?.();
+            PlayerSys.attack(this.scene, this.camForward());
+          }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!this.started || HudSys.modalOpen) return;
+          if (document.pointerLockElement === canvas || e.buttons === 2) {
+            this.camAlpha -= e.movementX * 0.0032;
+            this.camBeta = clamp(this.camBeta - e.movementY * 0.0028, 0.35, 1.48);
+          }
+        });
+
+        window.addEventListener('keydown', (e) => {
+          const k = e.key.toLowerCase();
+          if (k === 'w' || k === 'arrowup') this.input.w = true;
+          if (k === 's' || k === 'arrowdown') this.input.s = true;
+          if (k === 'a' || k === 'arrowleft') this.input.a = true;
+          if (k === 'd' || k === 'arrowright') this.input.d = true;
+          if (k === 'shift') this.input.shift = true;
+          if (k === ' ') this.input.space = true;
+
+          if (!this.started) return;
+
+          if (k === 'escape' && HudSys.modalOpen) {
+            HudSys.closeModal();
+            return;
+          }
+          if (k === 'e') {
+            if (HudSys.modalOpen) HudSys.closeModal();
+            else if (HudSys._nearZone) HudSys.openZoneModal(HudSys._nearZone);
+            else if (HudSys._nearNpc) HudSys.openNpcModal(HudSys._nearNpc);
+            return;
+          }
+          if (HudSys.modalOpen) {
+            const idx = parseInt(k, 10) - 1;
+            const btns = document.querySelectorAll('#interactGrid .actBtn');
+            if (idx >= 0 && idx < btns.length) btns[idx].click();
+            return;
+          }
+
+          if (k === 'f') PlayerSys.toggleVehicle(this.scene);
+          if (k === '1') { PlayerSys.weapon = 1; AudioSys.play('ui'); }
+          if (k === '2') { PlayerSys.weapon = 2; AudioSys.play('ui'); }
+          if (k === 'v') { this.firstPerson = !this.firstPerson; HudSys.toast(this.firstPerson ? 'First-Person View' : 'Third-Person View'); }
+          if (k === 'r' && PlayerSys.vehicle) {
+            const st = AudioSys.cycleRadio();
+            HudSys.toast('Radio: ' + st, '#fbbf24');
+          }
+          if (k === 'q' && PlayerSys.vehicle && PlayerSys.vehicle.isCopCar) {
+            PlayerSys.vehicle.sirenOn = !PlayerSys.vehicle.sirenOn;
+          }
+          if (k === 'h' && PlayerSys.vehicle) {
+            AudioSys.play('horn', PlayerSys.vehicle.root.position);
+          }
+          if (k === 't' && PlayerSys.vehicle && PlayerSys.vehicle.def.taxi && !PlayerSys.taxiFare) {
+            const dests = [
+              { x: -41, z: 41, title: 'Plaza Fare Drop', reward: 95 },
+              { x: 52, z: 32, title: 'Neon Strip Fare', reward: 110 },
+              { x: 48, z: -48, title: 'Auto Docks Fare', reward: 105 }
+            ];
+            PlayerSys.taxiFare = dests[Math.floor(Math.random() * dests.length)];
+            HudSys.toast('Taxi Fare: Drive to ' + PlayerSys.taxiFare.title + ' ($' + PlayerSys.taxiFare.reward + ')', '#fbbf24');
+          }
+          if (k === 'k') {
+            // Cycle Day -> Sunset -> Midnight -> Rainy Night
+            if (CitySys.timeOfDay < 15) CitySys.timeOfDay = 17.8;
+            else if (CitySys.timeOfDay < 20) CitySys.timeOfDay = 23.0;
+            else if (!CitySys.isRaining) CitySys.toggleRain(true);
+            else { CitySys.toggleRain(false); CitySys.timeOfDay = 10.5; }
+            HudSys.toast(`Time ${Math.floor(CitySys.timeOfDay)}:00 · ${CitySys.isRaining ? 'Rain On' : 'Clear Sky'}`);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          const k = e.key.toLowerCase();
+          if (k === 'w' || k === 'arrowup') this.input.w = false;
+          if (k === 's' || k === 'arrowdown') this.input.s = false;
+          if (k === 'a' || k === 'arrowleft') this.input.a = false;
+          if (k === 'd' || k === 'arrowright') this.input.d = false;
+          if (k === 'shift') this.input.shift = false;
+          if (k === ' ') this.input.space = false;
+        });
+      }
+    };
+
+    if (!missingLibs.length) {
+      window.addEventListener('DOMContentLoaded', () => Game.init());
+    }
+  </script>
+</body>
+</html>
